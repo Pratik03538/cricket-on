@@ -1,23 +1,27 @@
 {
-  "_instructions": "Copy this file to api_config.json and replace every REPLACE value only after you receive the provider's official production API integration guide. Do not guess endpoint paths or pagination fields.",
+  "_instructions": "Copy to api_config.json only after receiving the provider's official production API guide. Replace every REPLACE value and choose the actual pagination/auth modes from that guide. Never guess API paths. Set detail_path_template to null only if the list endpoint itself returns complete match details.",
   "api": {
-    "base_url": "https://REPLACE-WITH-OFFICIAL-API-HOST",
+    "base_url": "https://REPLACE-WITH-OFFICIAL-API-ORIGIN",
     "list_path": "/REPLACE-WITH-OFFICIAL-MATCH-LIST-PATH",
     "detail_path_template": "/REPLACE-WITH-OFFICIAL-MATCH-DETAIL-PATH/{match_id}"
   },
   "auth": {
-    "type": "bearer",
-    "token_env": "DECIMAL_API_TOKEN"
+    "type": "REPLACE-WITH-bearer-header-or-none",
+    "token_env": "DECIMAL_API_TOKEN",
+    "header_name": "REPLACE-WITH-OFFICIAL-HEADER-NAME"
   },
   "pagination": {
-    "mode": "offset",
+    "mode": "REPLACE-WITH-offset-page-or-cursor",
     "page_size": 100,
-    "limit_param": "limit",
-    "offset_param": "offset",
+    "limit_param": "REPLACE-WITH-OFFICIAL-LIMIT-PARAM",
+    "offset_param": "REPLACE-WITH-OFFICIAL-OFFSET-PARAM",
+    "page_param": "REPLACE-WITH-OFFICIAL-PAGE-PARAM",
+    "cursor_param": "REPLACE-WITH-OFFICIAL-CURSOR-PARAM",
+    "next_cursor_path": "REPLACE-WITH-NEXT-CURSOR-JSON-PATH",
     "start_offset": 0,
-    "static_params": {
-      "status": "completed"
-    }
+    "start_page": 1,
+    "start_cursor": null,
+    "static_params": {}
   },
   "list_response": {
     "items_path": "REPLACE-WITH-JSON-ARRAY-PATH",
