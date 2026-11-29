@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Pratik03538/cricket-on/blob/main/schemas/match-record.schema.json",
+  "title": "Cricket Match Record",
+  "type": "object",
+  "required": ["source", "source_match_id", "category", "innings", "data_quality"],
+  "properties": {
+    "source": {"type": "string", "const": "intelligentcricket"},
+    "source_match_id": {"type": "string"},
+    "match_number": {"type": ["integer", "null"]},
+    "category": {"type": ["string", "null"]},
+    "competition": {"type": ["string", "null"]},
+    "season": {"type": ["string", "null"]},
+    "match_date": {"type": ["string", "null"], "format": "date-time"},
+    "venue": {"type": ["string", "null"]},
+    "format": {
+      "type": ["object", "null"],
+      "properties": {
+        "overs_per_innings": {"type": ["integer", "null"]},
+        "balls_per_over": {"type": ["integer", "null"], "default": 6},
+        "label": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "toss": {
+      "type": ["object", "null"],
+      "properties": {
+        "winner_team": {"type": ["string", "null"]},
+        "decision": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "result": {
+      "type": ["object", "null"],
+      "properties": {
+        "winner_team": {"type": ["string", "null"]},
+        "result_text": {"type": ["string", "null"]},
+        "margin_runs": {"type": ["integer", "null"]},
+        "margin_wickets": {"type": ["integer", "null"]},
+        "method": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "teams": {"type": "array", "items": {"$ref": "#/$defs/team"}},
+    "innings": {"type": "array", "items": {"$ref": "#/$defs/innings"}},
+    "raw_source": {"type": ["object", "array", "null"]},
+    "data_quality": {
+      "type": "object",
+      "required": ["validated", "flags"],
+      "properties": {
+        "validated": {"type": "boolean"},
+        "flags": {"type": "array", "items": {"type": "string"}},
+        "checks": {"type": "object"}
+      },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "team": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "team_id": {"type": ["string", "null"]},
+        "name": {"type": "string"},
+        "label": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "player": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "player_id": {"type": ["string", "null"]},
+        "name": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "batting": {
+      "type": "object",
+      "required": ["player", "runs"],
+      "properties": {
+        "player": {"$ref": "#/$defs/player"},
+        "dismissal": {"type": ["string", "null"]},
+        "runs": {"type": "integer", "minimum": 0},
+        "balls": {"type": ["integer", "null"], "minimum": 0},
+        "fours": {"type": ["integer", "null"], "minimum": 0},
+        "sixes": {"type": ["integer", "null"], "minimum": 0},
+        "strike_rate": {"type": ["number", "null"]},
+        "position": {"type": ["integer", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "bowling": {
+      "type": "object",
+      "required": ["bowler", "runs_conceded", "wickets"],
+      "properties": {
+        "bowler": {"$ref": "#/$defs/player"},
+        "overs_text": {"type": ["string", "null"]},
+        "legal_balls": {"type": ["integer", "null"], "minimum": 0},
+        "maidens": {"type": ["integer", "null"], "minimum": 0},
+        "runs_conceded": {"type": "integer", "minimum": 0},
+        "wickets": {"type": "integer", "minimum": 0},
+        "economy": {"type": ["number", "null"]},
+        "wides": {"type": ["integer", "null"], "minimum": 0},
+        "no_balls": {"type": ["integer", "null"], "minimum": 0}
+      },
+      "additionalProperties": true
+    },
+    "delivery": {
+      "type": "object",
+      "required": ["over_number", "ball_number"],
+      "properties": {
+        "over_number": {"type": "integer", "minimum": 1},
+        "ball_number": {"type": "integer", "minimum": 1},
+        "batter": {"$ref": "#/$defs/player"},
+        "non_striker": {"$ref": "#/$defs/player"},
+        "bowler": {"$ref": "#/$defs/player"},
+        "batter_runs": {"type": ["integer", "null"], "minimum": 0},
+        "total_runs": {"type": ["integer", "null"], "minimum": 0},
+        "extras": {"type": ["object", "null"]},
+        "wicket": {"type": ["object", "null"]},
+        "event_code": {"type": ["string", "null"]},
+        "raw_event": {"type": ["object", "string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "innings": {
+      "type": "object",
+      "required": ["innings_number", "batting_team"],
+      "properties": {
+        "innings_number": {"type": "integer", "minimum": 1},
+        "batting_team": {"type": "string"},
+        "bowling_team": {"type": ["string", "null"]},
+        "runs": {"type": ["integer", "null"], "minimum": 0},
+        "wickets": {"type": ["integer", "null"], "minimum": 0},
+        "overs_text": {"type": ["string", "null"]},
+        "legal_balls": {"type": ["integer", "null"], "minimum": 0},
+        "target": {"type": ["integer", "null"], "minimum": 0},
+        "batting": {"type": "array", "items": {"$ref": "#/$defs/batting"}},
+        "bowling": {"type": "array", "items": {"$ref": "#/$defs/bowling"}},
+        "extras": {"type": ["object", "null"]},
+        "fall_of_wickets": {"type": "array", "items": {"type": "object"}},
+        "partnerships": {"type": "array", "items": {"type": "object"}},
+        "deliveries": {"type": "array", "items": {"$ref": "#/$defs/delivery"}}
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}
