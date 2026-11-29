@@ -1,0 +1,12 @@
+# Authorized API data output
+
+Bulk match datasets are not committed to this repository by default. They may be large and may be subject to provider licensing and redistribution limits.
+
+The authorized collector writes a timestamped directory under this folder containing:
+- `list-pages/`: paginated list responses (secret-like response fields redacted);
+- `matches/`: one raw list/detail envelope per match;
+- `manifest.jsonl`: one status row per match;
+- `errors.jsonl`: failed list/detail requests;
+- `summary.json`: run counts and API host.
+
+Before running, obtain written permission and official production API credentials/documentation, fill a local `api_config.json` from `api_config.example.json`, export `DECIMAL_API_TOKEN`, then pass `--authorized`. Do not commit the local config or credentials.
