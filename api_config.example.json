@@ -1,0 +1,27 @@
+{
+  "_instructions": "Copy this file to api_config.json and replace every REPLACE value only after you receive the provider's official production API integration guide. Do not guess endpoint paths or pagination fields.",
+  "api": {
+    "base_url": "https://REPLACE-WITH-OFFICIAL-API-HOST",
+    "list_path": "/REPLACE-WITH-OFFICIAL-MATCH-LIST-PATH",
+    "detail_path_template": "/REPLACE-WITH-OFFICIAL-MATCH-DETAIL-PATH/{match_id}"
+  },
+  "auth": {
+    "type": "bearer",
+    "token_env": "DECIMAL_API_TOKEN"
+  },
+  "pagination": {
+    "mode": "offset",
+    "page_size": 100,
+    "limit_param": "limit",
+    "offset_param": "offset",
+    "start_offset": 0,
+    "static_params": {
+      "status": "completed"
+    }
+  },
+  "list_response": {
+    "items_path": "REPLACE-WITH-JSON-ARRAY-PATH",
+    "match_id_path": "REPLACE-WITH-MATCH-ID-PATH"
+  },
+  "detail_params": {}
+}
