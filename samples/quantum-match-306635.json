@@ -1,0 +1,206 @@
+{
+  "source": "intelligentcricket",
+  "source_match_id": "306635QUANTUM2026",
+  "match_number": 163,
+  "category": "QUANTUM",
+  "competition": "Turbo Classic 2026.192",
+  "season": "2026",
+  "match_date": null,
+  "venue": "M. Chinnaswamy Stadium",
+  "format": {
+    "overs_per_innings": null,
+    "balls_per_over": 6,
+    "label": null
+  },
+  "toss": null,
+  "result": null,
+  "teams": [
+    {"name": "Bengaluru (V)"},
+    {"name": "Gujarat (V)"}
+  ],
+  "innings": [
+    {
+      "innings_number": 1,
+      "batting_team": "Bengaluru (V)",
+      "bowling_team": "Gujarat (V)",
+      "runs": 18,
+      "wickets": 1,
+      "overs_text": null,
+      "legal_balls": null,
+      "batting": [
+        {
+          "player": {"name": "P Salt"},
+          "dismissal": null,
+          "runs": 14,
+          "balls": 5,
+          "fours": 1,
+          "sixes": 1,
+          "strike_rate": 280
+        },
+        {
+          "player": {"name": "D Padikkal"},
+          "dismissal": null,
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "strike_rate": null
+        },
+        {
+          "player": {"name": "V Kohli"},
+          "dismissal": null,
+          "runs": 4,
+          "balls": 1,
+          "fours": 1,
+          "sixes": 0,
+          "strike_rate": 400
+        }
+      ],
+      "bowling": [
+        {
+          "bowler": {"name": "G Coetzee"},
+          "overs_text": "1",
+          "legal_balls": null,
+          "maidens": null,
+          "runs_conceded": 18,
+          "wickets": 1,
+          "economy": null,
+          "wides": 0,
+          "no_balls": 0
+        },
+        {
+          "bowler": {"name": "S Kishore"},
+          "overs_text": null,
+          "legal_balls": null,
+          "maidens": null,
+          "runs_conceded": 0,
+          "wickets": 0,
+          "economy": null,
+          "wides": null,
+          "no_balls": null
+        }
+      ],
+      "extras": {"wides": 0, "no_balls": 0, "byes": 0, "leg_byes": 0, "total": 0},
+      "fall_of_wickets": [],
+      "partnerships": [],
+      "deliveries": [
+        {"over_number": 1, "ball_number": 1, "bowler": {"name": "G Coetzee"}, "total_runs": 4, "event_code": null},
+        {"over_number": 1, "ball_number": 2, "bowler": {"name": "G Coetzee"}, "total_runs": 6, "event_code": null},
+        {"over_number": 1, "ball_number": 3, "bowler": {"name": "G Coetzee"}, "total_runs": 2, "event_code": null},
+        {"over_number": 1, "ball_number": 4, "bowler": {"name": "G Coetzee"}, "total_runs": 2, "event_code": null},
+        {"over_number": 1, "ball_number": 5, "bowler": {"name": "G Coetzee"}, "total_runs": 0, "event_code": "Bld"},
+        {"over_number": 1, "ball_number": 6, "bowler": {"name": "G Coetzee"}, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 1, "bowler": {"name": "S Kishore"}, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 2, "bowler": {"name": "S Kishore"}, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 3, "bowler": {"name": "S Kishore"}, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 4, "bowler": {"name": "S Kishore"}, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 5, "bowler": {"name": "S Kishore"}, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 6, "bowler": {"name": "S Kishore"}, "total_runs": 0, "event_code": null}
+      ],
+      "source_over_totals": [18, 0],
+      "data_quality_flags": [
+        "Delivery runs sum to 14, while innings score is 18.",
+        "Scoregrid exposes two over blocks but the bowling card shows one over for the named bowler.",
+        "Bld retained as a raw event code; meaning not normalized."
+      ]
+    },
+    {
+      "innings_number": 2,
+      "batting_team": "Gujarat (V)",
+      "bowling_team": "Bengaluru (V)",
+      "runs": 13,
+      "wickets": 2,
+      "overs_text": null,
+      "legal_balls": null,
+      "batting": [
+        {
+          "player": {"name": "S Sudharsan"},
+          "dismissal": null,
+          "runs": 0,
+          "balls": 1,
+          "fours": 0,
+          "sixes": 0,
+          "strike_rate": 0
+        },
+        {
+          "player": {"name": "S Gill"},
+          "dismissal": null,
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "strike_rate": null
+        },
+        {
+          "player": {"name": "J Buttler"},
+          "dismissal": null,
+          "runs": 12,
+          "balls": 3,
+          "fours": 0,
+          "sixes": 2,
+          "strike_rate": 400
+        },
+        {
+          "player": {"name": "R Tewatia"},
+          "dismissal": null,
+          "runs": 1,
+          "balls": 2,
+          "fours": 0,
+          "sixes": 0,
+          "strike_rate": 50
+        }
+      ],
+      "bowling": [
+        {
+          "bowler": {"name": "Y Dayal"},
+          "overs_text": "1",
+          "legal_balls": null,
+          "maidens": null,
+          "runs_conceded": 13,
+          "wickets": 2,
+          "economy": null,
+          "wides": 0,
+          "no_balls": 0
+        }
+      ],
+      "extras": {"wides": 0, "no_balls": 0, "byes": 0, "leg_byes": 0, "total": 0},
+      "fall_of_wickets": [],
+      "partnerships": [],
+      "deliveries": [
+        {"over_number": 1, "ball_number": 1, "bowler": {"name": "Y Dayal"}, "total_runs": 0, "event_code": "Ct"},
+        {"over_number": 1, "ball_number": 2, "bowler": {"name": "Y Dayal"}, "total_runs": 6, "event_code": null},
+        {"over_number": 1, "ball_number": 3, "bowler": {"name": "Y Dayal"}, "total_runs": 6, "event_code": null},
+        {"over_number": 1, "ball_number": 4, "bowler": {"name": "Y Dayal"}, "total_runs": 0, "event_code": "Bld"},
+        {"over_number": 1, "ball_number": 5, "bowler": {"name": "Y Dayal"}, "total_runs": 0, "event_code": null},
+        {"over_number": 1, "ball_number": 6, "bowler": {"name": "Y Dayal"}, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 1, "bowler": null, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 2, "bowler": null, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 3, "bowler": null, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 4, "bowler": null, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 5, "bowler": null, "total_runs": 0, "event_code": null},
+        {"over_number": 2, "ball_number": 6, "bowler": null, "total_runs": 0, "event_code": null}
+      ],
+      "source_over_totals": [13, 0],
+      "data_quality_flags": [
+        "Delivery runs sum to 12, while innings score is 13.",
+        "Bowler is absent from the second over block.",
+        "Ct and Bld retained as raw event codes; meanings not normalized."
+      ]
+    }
+  ],
+  "data_quality": {
+    "validated": false,
+    "flags": [
+      "Exploratory public sample only; not a canonical 20-over match.",
+      "Match date, toss, winner/result, partnerships and detailed fall of wickets were not exposed in inspected view.",
+      "The scoregrid and aggregate scorecard totals are inconsistent."
+    ],
+    "checks": {
+      "batting_rows_sum_to_innings_total": true,
+      "innings_1_delivery_sum": 14,
+      "innings_1_scorecard_total": 18,
+      "innings_2_delivery_sum": 12,
+      "innings_2_scorecard_total": 13
+    }
+  }
+}
