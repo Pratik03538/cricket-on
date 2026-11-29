@@ -6,4 +6,6 @@ captures-*/
 *.har
 .env
 .env.*
+api_config.json
+data/authorized-api/
 .DS_Store
