@@ -29,7 +29,7 @@ Example payload supplied:
 }
 ```
 
-The `match_in_progress: "true"` example is specifically for live fixtures. It does not establish the completed-match filter value, historical retention window, or whether fixture-list responses include scorecard/delivery payloads.
+The new Python probe tests the supplied route with both `match_in_progress="true"` and `"false"`, but limits each call to page 1 and 10 records. `false` is a hypothesis for non-live fixtures only; even a successful response would not alone establish that all records are completed matches or that an archive is available.
 
 ### Live WebSocket
 
@@ -40,6 +40,24 @@ wss://feed-widget.decimalcricket.net/isbd/{MATCH_ID}/intelligentcricket.com/exte
 Example match ID supplied: `290288QUANTUM2026`.
 
 The reported feed fields include `overs`, `inns1`, `inns2`, `bat_now` and `bowl_now`. The WebSocket route is a live-feed path; it is not evidence of a historical archive endpoint or replay capability.
+
+## Python probe execution result in the assistant runtime
+
+On 2026-11-29, the Python probe attempted these two single-page requests:
+
+- `match_in_progress="true"`, page 1, `per_page=10`
+- `match_in_progress="false"`, page 1, `per_page=10`
+
+Both failed before receiving an HTTP response with `NameResolutionError` for `www.intelligentcricket.com` (temporary DNS resolution failure). Therefore no API status code, response JSON, match list, or completed filter behavior was observed. This is a network restriction in that execution environment, **not evidence that the endpoint is down or returns HTTP 400**.
+
+Run the same check from the user's Kali environment:
+
+```bash
+python tools/probe_quantum_api.py
+python tools/probe_quantum_api.py --websocket
+```
+
+The second command additionally connects to the supplied live WebSocket for the first match ID extracted from the live fixture response and reads at most one message.
 
 ## One completed-match UI inspection
 
@@ -64,9 +82,7 @@ Observed public page routes:
 - Completed match page: `/games/completed-game?id={MATCH_ID}&page=1`
 - Live match page: `/games/scoreboard-demo?id={MATCH_ID}&page=1`
 
-**Important limitation:** the browser inspection environment could read visible UI fields but could not inspect DevTools network traffic. It did not expose HTTP methods, request bodies, response JSON keys, pagination, or a historical scorecard endpoint. These page URLs are not API endpoints.
-
-A direct POST probe from the research container was blocked by DNS resolution, so the user-supplied fixture endpoint and WebSocket have not been independently tested here.
+The UI inspection environment could read visible fields but could not inspect DevTools network traffic. It did not expose HTTP methods, request bodies, response JSON keys, pagination, or a historical scorecard endpoint. These page URLs are not API endpoints.
 
 ## Official historical IPL data route
 
@@ -87,24 +103,17 @@ https://www.decimaldatagroup.com/scoring-data
 
 ## Finding
 
-As of 2026-11-29, **no completed-match historical API endpoint or replay endpoint has been verified** for Intelligent Cricket / Decimal from public technical documentation or the one-match UI inspection.
+As of 2026-11-29, **no completed-match historical API endpoint or replay endpoint has been verified** for Intelligent Cricket / Decimal from public technical documentation, Python requests, or the one-match UI inspection.
 
 Do not assume that:
 
-1. `getFixtureList` with an unverified `match_in_progress` value returns the complete archive.
+1. `getFixtureList` with `match_in_progress="false"` returns the complete archive.
 2. The live WebSocket can replay completed matches.
 3. The completed-match page URL is itself a JSON API.
 4. The Quantum virtual-cricket feed and real-world IPL historical match data are the same dataset.
 
 ## Next data-access request
 
-Ask Decimal Data / Intelligent Cricket for either a licensed historical data export or the production API guide for completed matches. The request should specify:
+If the official Python fixture route returns completed matches, the next required step is to confirm whether it includes delivery history or only fixture metadata. Do not infer a detail endpoint from page URLs or guess private routes. Request official technical documentation for completed scorecards and ball-by-ball history.
 
-- IPL seasons/competitions and match count required (start with 1,000 completed matches).
-- Raw delivery sequence: innings, over, ball, event timestamp, batter, bowler, runs, extras, wicket/dismissal and score state after each delivery.
-- Match metadata: match ID, season, competition, teams, venue, date, format, innings status and final result.
-- Whether the API includes abandoned/no-result/super-over records and corrected final scorecards.
-- List/detail endpoints, auth, pagination/cursors, sort order, rate limits and historical retention.
-- Permission to store the raw response locally and whether it can be committed or redistributed. Keep odds out of scope unless separately needed.
-
-Until the provider documents or authorizes the historical source, this repo should keep the collector generic and must not guess private endpoint paths or bulk-download from public website pages.
+Any historical download should use documented endpoints and permissions. The 1,000-match collector remains separate and should not run until the provider confirms historical access and permitted data retention/usage.
