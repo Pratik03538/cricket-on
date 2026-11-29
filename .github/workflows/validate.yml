@@ -14,11 +14,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
       - name: Compile Python tools
-        run: python -m compileall -q tools
+        run: python -m compileall -q tools tests
       - name: Validate JSON files
         run: |
           python -m json.tool schemas/match-record.schema.json >/dev/null
           python -m json.tool samples/quantum-match-306635.json >/dev/null
+          python -m json.tool api_config.example.json >/dev/null
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
       - name: Run sample integrity checks
         run: python tools/validate_sample.py
