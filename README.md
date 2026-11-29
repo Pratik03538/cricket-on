@@ -1,53 +1,53 @@
 # cricket-on — match data research
 
-This repository is currently a clean starting point for the Intelligent Cricket / Decimal Cricket match-data investigation.
+This repository is a research workspace for Intelligent Cricket / Decimal Cricket match data.
 
-## Current evidence (2026-11-29)
+## Current verified position
 
-- Public listing page: https://intelligentcricket.com/games
-- Public match pages render a Next.js shell; the eCricket scoreboard page embeds a widget at `https://widget.decimalcricket.net/?id=<MATCH_ID>`.
-- The eCricket page sample inspected was `88012ECRIC2026` (eIPL, dated 28/11/2026 10:59). Its widget showed **“Please select a game”** during remote inspection.
-- The widget host's root/robots/manifest and likely public documentation paths did not reveal a usable API endpoint.
-- **No public match-data API has been confirmed. No 1,000-match dataset has been downloaded.**
-- Quantum Cricket completed listings showed short formats (Turbo 1-over and Fast 5 5-over examples). The eCricket first 20 cards showed `0/0 ovs.`; that is not evidence of a standard T20 match.
+- Intelligent Cricket's public Games page exposes Quantum Cricket, eCricket, Hit or Miss, Big Hitters and Quantum Kabaddi.
+- Quantum Cricket completed examples inspected so far were 1-over Turbo and 5-over Fast 5 formats. The eCricket listing's `0/0 ovs.` notation did not prove a 20-over format.
+- eCricket match `88012ECRIC2026` rendered a match header but its embedded Decimal widget stayed at “Please select a game”; no usable public JSON endpoint was observed.
+- Decimal Data officially advertises scoring APIs/widgets for scorecards, scoregrids, live stats, commentary and player/team/venue stats. Its integration guide and coverage details are supplied by enquiry: https://www.decimaldatagroup.com/scoring-data
+- Decimal Data's published website terms prohibit automated scraping, extraction and bulk downloads without prior written consent, and explicitly say evaluation/demo credentials do not grant production API/feed access. See [API access and permission requirements](docs/API_ACCESS.md).
+- **No production API endpoint has been confirmed and zero of the requested 1,000 matches have been collected.**
 
-See [research status](docs/research-status.md).
+## Repository tools
 
-## Capture the public browser network
+- `tools/inspect_widget_network.py`: diagnostic browser capture utility. Use it only within provider-approved test/demo scope and applicable written permission.
+- `tools/collect_authorized_api.py`: generic collector for an officially documented, contract-authorized API. It has no vendor endpoint guesses and caps each run at 1,000 matches.
+- `schemas/match-record.schema.json`: normalized target schema.
+- `samples/quantum-match-306635.json`: one exploratory sample with reconciliation warnings.
+- `tools/validate_sample.py`: sample integrity report.
 
-Use this from Kali/Linux or another authorized local machine with Chromium support:
+## Setup on Kali/Linux
 
 ```bash
+git clone https://github.com/Pratik03538/cricket-on.git
+cd cricket-on
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m playwright install chromium
-
-python tools/inspect_widget_network.py \
-  --match-url 'https://intelligentcricket.com/games/completed-game?id=306635QUANTUM2026&page=1' \
-  --out captures
 ```
 
-The tool visits a public completed match, records request/response metadata and public JSON responses initiated by the page and its iframes, and writes a frame/script/resource inventory. Sensitive query parameter values and common secret fields are redacted. It does not sign in, bypass controls, or submit forms.
-
-To inspect the eCricket widget too:
+For an explicitly authorized API integration, obtain the provider's production guide and written permission first. Copy `api_config.example.json` to local `api_config.json`, fill it only from the official guide, and export the credential as an environment variable. Never commit API credentials or the local config.
 
 ```bash
-python tools/inspect_widget_network.py \
-  --match-url 'https://intelligentcricket.com/games/scoreboard-demo?id=88012ECRIC2026' \
-  --out captures-ecric
+export DECIMAL_API_TOKEN='your-production-api-token'
+python tools/collect_authorized_api.py \
+  --config api_config.json \
+  --limit 1000 \
+  --concurrency 2 \
+  --authorized
 ```
 
-## Next step before bulk collection
+The collector writes timestamped raw response folders under `data/authorized-api/`. That output is git-ignored by default; check the provider's storage and redistribution terms before sharing it.
 
-Run the network capture on a machine where the widget's JavaScript is enabled. Inspect the captured JSON/XHR responses and identify:
-1. the public match-list endpoint and pagination parameters;
-2. the public match-detail endpoint;
-3. the schema for innings, batting, bowling, extras and delivery events;
-4. any rate limits or access restrictions.
+## Tests
 
-Only after these are confirmed should a bulk collector request the first 1,000 completed matches. Keep concurrency low (default 2–3), add retries/backoff, preserve raw responses, and validate innings totals against deliveries. Do not commit cookies, bearer tokens, session values, or other credentials.
-
-## Data layout target
-
-The eventual normalized dataset should keep separate entities for matches, teams, players, innings, batting, bowling, extras, wickets, partnerships and deliveries. Missing source fields remain null; raw source payloads should be retained separately for traceability.
+```bash
+python -m compileall -q tools
+python -m unittest discover -s tests -v
+python -m json.tool schemas/match-record.schema.json >/dev/null
+python tools/validate_sample.py
+```
