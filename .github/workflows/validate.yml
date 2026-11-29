@@ -1,0 +1,24 @@
+name: Validate research tools
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python tools
+        run: python -m compileall -q tools
+      - name: Validate JSON files
+        run: |
+          python -m json.tool schemas/match-record.schema.json >/dev/null
+          python -m json.tool samples/quantum-match-306635.json >/dev/null
+      - name: Run sample integrity checks
+        run: python tools/validate_sample.py
