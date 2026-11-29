@@ -8,8 +8,9 @@ This repository is a research workspace for Intelligent Cricket / Decimal Cricke
 - Quantum Cricket completed examples inspected so far were 1-over Turbo and 5-over Fast 5 formats. The eCricket listing's `0/0 ovs.` notation did not prove a 20-over format.
 - eCricket match `88012ECRIC2026` rendered a match header but its embedded Decimal widget stayed at “Please select a game”; no usable public JSON endpoint was observed.
 - Decimal Data officially advertises scoring APIs/widgets for scorecards, scoregrids, live stats, commentary and player/team/venue stats. Its integration guide and coverage details are supplied by enquiry: https://www.decimaldatagroup.com/scoring-data
-- Decimal Data's published website terms prohibit automated scraping, extraction and bulk downloads without prior written consent, and explicitly say evaluation/demo credentials do not grant production API/feed access. See [API access and permission requirements](docs/API_ACCESS.md).
-- **No production API endpoint has been confirmed and zero of the requested 1,000 matches have been collected.**
+- Decimal Data also advertises a scoped historical cricket data export with timestamped ball-by-ball data, explicitly including IPL coverage: https://www.decimaldatagroup.com/historical-cricket-data-and-odds
+- **No public production historical endpoint has been confirmed and zero of the requested 1,000 matches have been collected.** The latest UI/API findings and limitations are in [historical data endpoint research](docs/historical-data-endpoint-research.md).
+- Published Decimal Data website terms prohibit automated scraping, extraction and bulk downloads without prior written consent, and state demo credentials do not grant production API/feed access. See [API access and permission requirements](docs/API_ACCESS.md).
 
 ## Repository tools
 
@@ -18,6 +19,7 @@ This repository is a research workspace for Intelligent Cricket / Decimal Cricke
 - `schemas/match-record.schema.json`: normalized target schema.
 - `samples/quantum-match-306635.json`: one exploratory sample with reconciliation warnings.
 - `tools/validate_sample.py`: sample integrity report.
+- `docs/historical-data-endpoint-research.md`: completed-match UI fields, user-supplied live routes, and the official historical IPL data path.
 
 ## Setup on Kali/Linux
 
