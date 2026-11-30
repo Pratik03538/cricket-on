@@ -1,0 +1,4 @@
+format_code,format_label,scheduled_overs,match_count,innings_rows,batting_rows,bowling_rows,over_rows,delivery_outcome_rows,empty_over_placeholders_removed,second_innings_ended_early
+1_over,1 Over,1,5354,10708,26918,10708,10708,60164,5354,0
+5_over,5 Over,5,1218,2436,9622,11946,11933,72175,98,206
+20_over,20 Over,20,307,614,4710,3515,11904,72798,6,144
