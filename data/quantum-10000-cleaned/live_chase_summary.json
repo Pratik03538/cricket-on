@@ -1,0 +1,114 @@
+{
+  "dataset": {
+    "matches": 307,
+    "ipl_legends": 225,
+    "wpl": 82,
+    "chase_slots": 35161,
+    "chase_wins": 168,
+    "chase_win_rate_pct": 54.72,
+    "chronological_train_matches": 245,
+    "chronological_test_matches": 62
+  },
+  "outcome_rates_pct": {
+    "single": 39.63,
+    "dot": 31.65,
+    "four": 13.06,
+    "two_to_three_runs": 6.37,
+    "wicket": 4.8,
+    "six_plus": 4.26,
+    "five": 0.23
+  },
+  "next_slot_wicket_by_phase_pct": {
+    "powerplay_overs_1_6": 3.55,
+    "middle_overs_7_15": 4.96,
+    "death_overs_16_20": 6.46
+  },
+  "next_slot_wicket_by_wickets_lost_pct": {
+    "0_to_2": 4.31,
+    "3_to_4": 5.17,
+    "5_to_6": 5.79,
+    "7_to_10": 6.31
+  },
+  "critical_states_overs_8_15": [
+    {
+      "state": "3-4 down, score below 100",
+      "unique_matches": 189,
+      "chase_wins": 80,
+      "chase_win_rate_pct": 42.3
+    },
+    {
+      "state": "3-4 down, required rate <=8",
+      "unique_matches": 105,
+      "chase_wins": 85,
+      "chase_win_rate_pct": 81
+    },
+    {
+      "state": "3-4 down, required rate 8-10",
+      "unique_matches": 99,
+      "chase_wins": 42,
+      "chase_win_rate_pct": 42.4
+    },
+    {
+      "state": "3-4 down, required rate >10",
+      "unique_matches": 109,
+      "chase_wins": 20,
+      "chase_win_rate_pct": 18.3
+    },
+    {
+      "state": "3-4 down, score <100, required rate <=8",
+      "unique_matches": 76,
+      "chase_wins": 57,
+      "chase_win_rate_pct": 75
+    },
+    {
+      "state": "3-4 down, score <100, required rate >10",
+      "unique_matches": 89,
+      "chase_wins": 14,
+      "chase_win_rate_pct": 15.7
+    }
+  ],
+  "wicket_cluster": {
+    "state": "3-4 wickets lost and 2+ wickets in previous six slots",
+    "unique_matches": 111,
+    "chase_wins": 54,
+    "chase_win_rate_pct": 48.65,
+    "next_slot_wicket_pct": 4.74,
+    "next_slot_dot_pct": 35.65,
+    "next_slot_boundary_pct": 12.81
+  },
+  "next_slot_binary_holdout": [
+    {
+      "event": "wicket",
+      "prevalence_pct": 4.62,
+      "roc_auc": 0.569,
+      "average_precision": 0.058,
+      "brier": 0.043968,
+      "prior_brier": 0.044048
+    },
+    {
+      "event": "boundary_4_plus",
+      "prevalence_pct": 17.79,
+      "roc_auc": 0.579,
+      "average_precision": 0.223,
+      "brier": 0.144473,
+      "prior_brier": 0.146291
+    },
+    {
+      "event": "dot",
+      "prevalence_pct": 31.98,
+      "roc_auc": 0.596,
+      "average_precision": 0.408,
+      "brier": 0.212089,
+      "prior_brier": 0.217538
+    }
+  ],
+  "scoregrid_reconstruction": {
+    "second_innings_over_rows": 5786,
+    "run_totals_exact": 5668,
+    "run_totals_mismatch": 118,
+    "wicket_deltas_exact": 5786
+  },
+  "interpretation": "Required run rate and balls remaining separated comeback states from high-risk states more clearly than wickets alone. Recent wicket clusters did not increase next-slot wicket frequency in this sample.",
+  "limitation": "Only 307 virtual matches; scoregrid slots lack per-slot batter/non-striker identity and timestamps. Next-ball model has weak chronological holdout discrimination and is not a reliable betting model.",
+  "publication_note": "Aggregate metadata only. Do not publish raw match-level event data or model weights to public GitHub pending written provider redistribution permission."
+}
