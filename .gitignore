@@ -20,3 +20,9 @@ quantum_10000_cricket.db
 quantum_10000_cricket.sql
 quantum_10000_cricket.sql.gz
 quantum_10000_database_bundle.zip
+
+# Filtered local bulk dataset and SQL database outputs
+quantum_6879_clean_database/
+quantum_6879_clean_database_bundle.zip
+quantum_clean_output/
+quantum_clean_database_bundle.zip
