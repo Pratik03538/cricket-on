@@ -26,3 +26,7 @@ quantum_6879_clean_database/
 quantum_6879_clean_database_bundle.zip
 quantum_clean_output/
 quantum_clean_database_bundle.zip
+
+# Local format-separated database exports
+quantum_3_format_databases/
+quantum_3_formats_clean_databases.zip
