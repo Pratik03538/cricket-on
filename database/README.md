@@ -37,3 +37,32 @@ Six original JSON payload columns are preserved unchanged in `source_payloads`. 
 ## Provider permission
 
 This repository is public. The full match/player/delivery dump is deliberately excluded until written provider permission confirms bulk extraction, storage and redistribution rights. See [API access policy](../docs/API_ACCESS.md) and [historical data research](../docs/historical-data-endpoint-research.md). Keep licensed or unapproved bulk exports in appropriately authorized storage, not in this public repo.
+
+
+## Strict clean-match subset
+
+The filtering utility `tools/filter_clean_quantum_db.py` builds a separate database containing only matches that pass all of these checks:
+
+1. Both original scorecard and scoregrid payloads are present.
+2. Exactly two innings are present.
+3. Innings totals and batting/bowling player rows exist for both innings.
+4. Essential batting fields (player name, runs, balls, fours, sixes and status) are non-null.
+5. Essential bowling fields (player name, overs, runs, wickets, wides and no-balls) are non-null.
+6. Over and populated delivery-outcome rows exist, their outcome codes are non-empty, and their counts match the match-quality manifest.
+7. Original source JSON payloads are retained for each selected match.
+
+For the supplied 10,000-match snapshot this selected **6,879 clean matches**; **3,121** were excluded (3,111 fixture-only, 9 scorecard-only, 1 scoregrid-only). The excluded IDs and reasons are exported separately. The original source database is not modified.
+
+Run locally:
+
+```bash
+python tools/filter_clean_quantum_db.py \
+  --source-db ./quantum_10000_cricket.db \
+  --output-dir ./quantum_6879_clean_database
+```
+
+The utility creates a filtered SQLite database, a self-contained SQL dump, a compressed SQL dump, a clean match-ID list, an excluded-match list and a verification summary. It runs SQLite integrity and foreign-key checks and restores the SQL dump into a scratch database to compare table counts.
+
+**Delivery-data limitation:** `delivery_outcomes` means populated provider score-grid slots. It is not proof of a complete legal-ball sequence or per-ball batter/non-striker identity. Missing events are never invented.
+
+The full data files are not checked into this public repository pending written provider permission for bulk redistribution. Commit schema, scripts and aggregate metadata only; keep the actual bulk export in authorized storage.
