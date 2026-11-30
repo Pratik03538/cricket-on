@@ -66,3 +66,30 @@ The utility creates a filtered SQLite database, a self-contained SQL dump, a com
 **Delivery-data limitation:** `delivery_outcomes` means populated provider score-grid slots. It is not proof of a complete legal-ball sequence or per-ball batter/non-striker identity. Missing events are never invented.
 
 The full data files are not checked into this public repository pending written provider permission for bulk redistribution. Commit schema, scripts and aggregate metadata only; keep the actual bulk export in authorized storage.
+
+
+## Separate 1-over, 5-over and 20-over databases
+
+The validated clean snapshot is split into three format-specific databases by `tools/split_quantum_formats.py`. For the supplied file, the groups are:
+
+| Format | Match count | Source series |
+|---|---:|---|
+| 1 Over | 5,354 | Turbo Classic / Turbo Classic Legends |
+| 5 Over | 1,218 | Fast 5 International / Fast 5 World Legends |
+| 20 Over | 307 | IPL / IPL Legends / Women's Premier League |
+
+The script verifies the series tag against populated scoregrid overs. One-over matches must have one populated over in each innings. Five-over matches must have five populated first-innings overs; a chase may end early. Twenty-over matches are identified by the IPL/WPL series label; a shorter first innings is accepted only when the scorecard records all 10 wickets, while the chase may end early.
+
+Empty over placeholders are removed and match-level over counts are reconciled. Each output DB has a `match_format` table and `v_format_matches` view, plus match IDs, SQL dump, compressed SQL and validation manifest.
+
+Run:
+
+```bash
+python tools/split_quantum_formats.py \
+  --source-db ./quantum_6879_clean_database/quantum_6879_clean_cricket.db \
+  --output-dir ./quantum_3_format_databases
+```
+
+The script does not modify the source DB. It runs SQLite integrity and foreign-key checks and restores each SQL dump into a scratch DB to reconcile table counts.
+
+**Delivery limit:** `delivery_outcomes` means populated score-grid slots, not a guaranteed full legal-ball feed or per-ball batter/non-striker identity. Bulk data remains local pending written provider redistribution permission.
