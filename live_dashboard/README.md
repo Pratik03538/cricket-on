@@ -1,55 +1,69 @@
 # Quantum Cricket Live Center
 
-One-screen dashboard for all 1-over, 5-over and 20-over matches. FastAPI
-serves the UI and browser WebSocket; each match card updates as a provider event
-arrives. Filters only change the view; all fixture cards stay on the feed.
+A PyCharm-ready one-screen dashboard for real-time Intelligent Cricket / QUANTUM matches, once the provider-approved feed is enabled. It brings 1-over, 5-over and 20-over fixtures onto one board, with filters/search, live score/overs, target/RRR, recent-ball chips and local XGBoost win probabilities.
 
-## Run in PyCharm (Windows)
+## Provider access: read before enabling
 
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
+The app contains a provider adapter shaped around the single-page/single-message diagnostic captured in this repository. The observed fixture response used POST and returned data.matches; the observed WebSocket message used event.scoreboard, event.scoreline and event.score. Those limited probes do not establish a production API contract or grant access to automate it.
+
+Decimal's official Scoring Data product page describes scoring data delivered by API and embeddable widgets, and directs prospective customers to request a demo or speak to a specialist: https://www.decimaldatagroup.com/scoring-data
+
+This repository's API access note records that prior written permission and a production agreement are required before automated polling/extraction. A demo login or a reachable diagnostic URL is not production access. Do not enable the connector until the provider confirms the production endpoints, authentication, polling interval, pagination and WebSocket connection limit in writing.
+
+## PyCharm / Windows
+
+~~~powershell
+git fetch origin
+git checkout feature/live-multiformat-dashboard
+git pull --ff-only
+cd live_dashboard
+
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-copy .env.example .env
+Copy-Item .env.example .env
+~~~
+
+Open live_dashboard as the PyCharm project and select .venv\Scripts\python.exe as its interpreter.
+
+Run:
+
+~~~powershell
 python run.py
-```
+~~~
 
-Open http://127.0.0.1:8765. Default mode is **PREVIEW / NOT LIVE** and uses
-synthetic sample cards.
+Open http://127.0.0.1:8765. The default configuration is DISCONNECTED and makes no provider requests. Set DEMO_MODE=1 only to inspect synthetic preview cards; they are not real matches.
 
-## Connect local trained AI models
+## Local XGBoost models
 
-The model loader expects `models/multiformat_models.joblib` (or `MODEL_PATH`
-in `.env`). The private artifact contains 1/5/20-over models for innings 1
-and 2. When loaded, a new match state triggers a new winner estimate. Missing
-weights show **MODEL NOT LOADED**; the app never fabricates a win percentage.
+The model bundle contains 6 XGBoost estimators: 1/5/20 overs × first innings/chase. Public Git does not contain the weights. Download the companion model ZIP from this conversation and extract it inside live_dashboard so this file exists:
 
-The model artifact is deliberately excluded from public Git. Use a private
-local copy and do not commit the `.joblib` file.
+live_dashboard/models/multiformat_models.joblib
 
-## Authorized provider feed
+Every new provider event updates the match state and selects the matching format/innings model. The model estimates the winner probability, not the next ball. Unknown format, missing first-batting-team mapping or absent model weights results in no prediction rather than a made-up percentage.
 
-The connector is disabled by default. Obtain written provider authorization
-and the official production API/WebSocket contract before enabling automated
-monitoring. A demo login or a diagnostic endpoint responding is not permission.
+The model was trained on derived virtual QUANTUM matches. Its chronological holdout metrics are retrospective experiments, not a prospective validation of future live fixtures or real IPL/WPL results.
 
-After approval, set these local `.env` values:
-- `DEMO_MODE=0`
-- `PROVIDER_WRITTEN_PERMISSION=YES`
-- `PROVIDER_PERMISSION_REFERENCE=<private approval reference>`
-- `PROVIDER_FIXTURE_LIST_URL=https://...`
-- `PROVIDER_WS_URL_TEMPLATE=wss://.../{match_id}`
-- `PROVIDER_ORIGIN=https://approved-origin.example`
+## Enable the real provider only after written approval
 
-Do not commit `.env`, credentials, provider responses, raw data or model
-weights. The generic adapter may need field mapping from the approved production
-schema. All discovered fixtures are shown; concurrent sockets are bounded by
-`MAX_MATCH_STREAMS` (default 20).
+After written approval and the official production integration guide are received, update the local .env:
+
+- DEMO_MODE=0
+- IC_WRITTEN_PERMISSION=YES
+- IC_PERMISSION_REFERENCE=<private local approval reference>
+- IC_FIXTURE_LIST_URL=<provider-approved fixture-list URL>
+- IC_WS_URL_TEMPLATE=<provider-approved WSS URL containing {match_id}>
+- IC_ORIGIN=<provider-approved origin>
+
+.env.example pre-fills the previously observed diagnostic URL shapes, but these are not documented production endpoints. Keep IC_WRITTEN_PERMISSION=NO until the provider explicitly confirms their use. Never commit credentials, .env, raw provider payloads, match/player datasets or model weights.
+
+IC_MATCH_TYPES defaults to QUANTUM. The adapter sends match_in_progress=true, follows the fixture page count up to IC_MAX_PAGES and filters out old fixtures that the sampled response still labelled as in progress. IC_MAX_FIXTURE_AGE_HOURS defaults to 4. All accepted fixture cards are visible; IC_MAX_WEBSOCKET_CONNECTIONS (default 20) bounds concurrent per-match streams. The dashboard reports active and waiting streams. Increase concurrency only to the limit the provider authorizes.
 
 ## Checks
 
-```bash
+~~~powershell
 python -m unittest discover -s tests -v
-python -m compileall -q .
+python -m compileall -q app.py predictor.py run.py tests
 node --check web/app.js
-```
+~~~

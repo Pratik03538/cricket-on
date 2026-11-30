@@ -1,28 +1,141 @@
+import asyncio
 import unittest
-from app import normalize_fixture, normalize_event, preview_matches, predictor
+from datetime import datetime, timezone
 
-class Tests(unittest.TestCase):
-    def test_preview_formats(self):
-        self.assertEqual({1,5,20}, {x["overs"] for x in preview_matches()})
-    def test_fixture(self):
-        row = normalize_fixture({"match_id":42,"team1":"A","team2":"B","format":"5 overs"})
-        self.assertEqual(("42",5,"A"), (row["id"],row["overs"],row["team_a"]))
-        self.assertEqual("5", str(row["format_overs"]))
-    def test_scoreboard(self):
-        row = normalize_event({"scoreboard":[{"name":"Runs","value":72},{"name":"Wickets","value":3}],"over":"8.2"})
-        self.assertEqual("72/3",row["score"])
-        self.assertEqual(72,row["runs"])
-        self.assertEqual(3,row["wickets"])
-        self.assertEqual("8.2",row["overs_text"])
-    def test_target_sets_second_innings(self):
-        row = normalize_event({"scoreline":"40/2","over":"4.1","target":101})
-        self.assertEqual("2",row["innings"])
-    def test_last_ball_capture(self):
-        row = normalize_event({"scoreline":"41/2","over":"4.2","last_ball_runs":1,"ball_id":"b-42"})
-        self.assertEqual(1,row["ball_event"]["runs"])
-        self.assertEqual("b-42",row["ball_event"]["event_id"])
-    def test_model_status_is_boolean(self):
-        self.assertIsInstance(predictor.loaded,bool)
+from app import (
+    detect_format, fetch_live_fixtures, is_current_live_fixture,
+    normalize_event, normalize_fixture, predictor,
+)
+
+class LiveFeedTests(unittest.TestCase):
+    def test_format_detection(self):
+        self.assertEqual(1, detect_format({}, "Turbo Classic 2026 Match 11"))
+        self.assertEqual(5, detect_format({}, "Fast 5 World Legends Match 8"))
+        self.assertEqual(20, detect_format({}, "WPL Virtual Match 4"))
+
+    def test_fixture_mapping(self):
+        raw = {
+            "match_id": "306749QUANTUM2026",
+            "match_name": "QUANTUM: Chennai (V) v Gujarat (V), Turbo Classic 2026 Match 277, from MA Chidambaram Stadium",
+            "status": "Match in Progress - Match Stable",
+            "match_start": datetime.now(timezone.utc).isoformat(),
+        }
+        row = normalize_fixture(raw)
+        self.assertEqual("Chennai (V)", row["team1"])
+        self.assertEqual("Gujarat (V)", row["team2"])
+        self.assertEqual(1, row["format_overs"])
+        self.assertEqual("MA Chidambaram Stadium", row["venue"])
+
+    def test_observed_nested_websocket_shape(self):
+        fixture = normalize_fixture({
+            "match_id": "sample",
+            "match_name": "QUANTUM: Chennai (V) v Gujarat (V), Turbo Classic Match 1, from Chepauk",
+            "status": "Match in Progress - Ball in Progress",
+        })
+        message = {
+            "last_update": "2026-11-30T06:37:03.000Z",
+            "event": {
+                "event_description": "Match in Progress - Ball in Progress",
+                "scoreline": "Gujarat (V) are 11 for 2, from 1.0 overs",
+                "score": [
+                    {"ball": "0.60006", "result": "4 runs", "runs": 4, "timestamp": "2026-11-30T06:37:02.357Z"},
+                    {"ball": "", "result": "---", "runs": 0, "timestamp": ""},
+                ],
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "Gujarat (V)"},
+                    {"name": "Current Innings", "value": "2"},
+                    {"name": "Current Innings Wickets", "value": "2"},
+                    {"name": "Current Innings Runs", "value": "11"},
+                    {"name": "Current Innings Overs", "value": "1"},
+                    {"name": "Current Innings Part Overs", "value": "0"},
+                    {"name": "Max Overs", "value": "1"},
+                    {"name": "runs.1", "value": "15"},
+                    {"name": "runs.2", "value": "11"},
+                    {"name": "batting.1", "value": "Chennai (V)"},
+                    {"name": "batting.2", "value": "Gujarat (V)"},
+                    {"name": "winner", "value": ""},
+                ],
+            },
+        }
+        row = normalize_event(message, fixture)
+        self.assertEqual("2", row["innings"])
+        self.assertEqual(11, row["runs"])
+        self.assertEqual(2, row["wickets"])
+        self.assertEqual(16, row["target"])
+        self.assertEqual("Chennai (V)", row["first_batting_team"])
+        self.assertEqual("Gujarat (V)", row["current_batting_team"])
+        self.assertEqual(["4"], [x["label"] for x in row["last_balls"]])
+
+    def test_incremental_ball_and_wicket_events(self):
+        fixture = normalize_fixture({"match_id": "x", "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2"})
+        first = normalize_event({"event": {"score": [
+            {"ball": "1.1", "result": "1 run", "runs": 1, "timestamp": "2026-11-30T06:00:01Z"},
+            {"ball": "1.2", "result": "Ct", "runs": 0, "timestamp": "2026-11-30T06:00:02Z"},
+        ]}}, fixture)
+        second = normalize_event({"event": {"score": [
+            {"ball": "1.3", "result": "wide", "runs": 1, "timestamp": "2026-11-30T06:00:03Z"},
+        ]}}, first)
+        self.assertEqual(["1", "W", "WD"], [x["label"] for x in second["last_balls"]])
+
+    def test_recent_fixture_window(self):
+        now = datetime(2026, 11, 30, 14, 40, tzinfo=timezone.utc)
+        recent = {"status": "Match in Progress - Ball in Progress", "started_at": "2026-11-30T13:55:00Z"}
+        stale = {"status": "Match in Progress - Match Stable", "started_at": "2026-10-07T00:47:00Z"}
+        complete = {"status": "Match Complete", "started_at": "2026-11-30T14:00:00Z"}
+        self.assertTrue(is_current_live_fixture(recent, now))
+        self.assertFalse(is_current_live_fixture(stale, now))
+        self.assertFalse(is_current_live_fixture(complete, now))
+
+    def test_model_prediction_for_all_six_slots_when_weights_are_installed(self):
+        if not predictor.loaded:
+            self.skipTest("Local model ZIP has not been extracted into live_dashboard/models")
+        for fmt, overs_text in ((1, "0.2"), (5, "2.2"), (20, "8.2")):
+            for innings in ("1", "2"):
+                match = {
+                    "format_overs": fmt, "team1": "A", "team2": "B",
+                    "innings": innings, "runs": 12 if innings == "1" else 37,
+                    "wickets": 1 if innings == "1" else 2, "overs_text": overs_text,
+                    "target": None if innings == "1" else 121,
+                    "first_batting_team": "A",
+                    "current_batting_team": "A" if innings == "1" else "B",
+                    "last_balls": [],
+                }
+                prediction = predictor.predict(match)
+                self.assertTrue(prediction and prediction.get("available"), (fmt, innings, prediction))
+                probabilities = prediction["team_probabilities"]
+                self.assertAlmostEqual(100.0, sum(probabilities.values()), delta=0.2)
+
+    def test_model_optional(self):
+        self.assertIsInstance(predictor.loaded, bool)
+
+
+class FixtureRequestTests(unittest.IsolatedAsyncioTestCase):
+    async def test_fixture_list_uses_post_and_provider_page_shape(self):
+        start = datetime.now(timezone.utc).isoformat()
+        raw = {
+            "match_id": "fresh-fixture",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+            "status": "Match in Progress - Ball in Progress",
+            "match_start": start,
+        }
+        class FakeResponse:
+            def raise_for_status(self): pass
+            def json(self):
+                return {"data": {"matches": [raw], "totals": {"total_pages": 1}}}
+        class FakeClient:
+            calls = []
+            async def post(self, url, json, headers):
+                self.calls.append((url, json, headers))
+                return FakeResponse()
+        client = FakeClient()
+        matches = await fetch_live_fixtures(client)
+        self.assertEqual(["fresh-fixture"], [x["id"] for x in matches])
+        self.assertEqual(1, len(client.calls))
+        url, body, headers = client.calls[0]
+        self.assertEqual("QUANTUM", body["match_type"])
+        self.assertEqual("true", body["match_in_progress"])
+        self.assertEqual(1, body["page"])
+        self.assertIn("Origin", headers)
 
 if __name__ == "__main__":
     unittest.main()
