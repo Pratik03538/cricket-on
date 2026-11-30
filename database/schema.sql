@@ -77,6 +77,20 @@ CREATE TABLE match_quality(
  over_rows INTEGER, delivery_rows INTEGER, quality_class TEXT
 );
 
+
+-- Populated for format-specific databases produced by tools/split_quantum_formats.py.
+CREATE TABLE match_format(
+ match_id TEXT PRIMARY KEY REFERENCES matches(match_id),
+ format_code TEXT NOT NULL,
+ format_label TEXT NOT NULL,
+ scheduled_overs INTEGER NOT NULL,
+ first_innings_populated_overs INTEGER NOT NULL,
+ second_innings_populated_overs INTEGER NOT NULL,
+ second_innings_ended_early INTEGER NOT NULL CHECK(second_innings_ended_early IN(0,1)),
+ classification_basis TEXT NOT NULL
+);
+CREATE INDEX idx_match_format_code ON match_format(format_code);
+
 CREATE TABLE data_quality(metric TEXT PRIMARY KEY, value INTEGER, definition TEXT);
 
 CREATE INDEX idx_matches_status_start ON matches(match_status,match_start_utc);
@@ -104,3 +118,8 @@ SELECT i.match_id,i.innings_number,i.runs,i.wickets,
  (SELECT COUNT(*) FROM batting b WHERE b.match_id=i.match_id AND b.innings_number=i.innings_number) AS batting_rows,
  (SELECT COUNT(*) FROM bowling bo WHERE bo.match_id=i.match_id AND bo.innings_number=i.innings_number) AS bowling_rows
 FROM innings i;
+
+CREATE VIEW v_format_matches AS
+SELECT m.*,f.format_code,f.format_label,f.scheduled_overs,
+ f.first_innings_populated_overs,f.second_innings_populated_overs,f.second_innings_ended_early
+FROM matches m JOIN match_format f USING(match_id);
