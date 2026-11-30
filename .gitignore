@@ -9,3 +9,14 @@ captures-*/
 api_config.json
 data/authorized-api/
 .DS_Store
+
+# Local bulk Quantum exports and generated database files (keep out of public Git history)
+quantum_10000_matches.parquet
+quantum_10000_extracted.csv
+quantum_10000_cleaned/
+quantum_database_output/
+quantum_database_output_*/
+quantum_10000_cricket.db
+quantum_10000_cricket.sql
+quantum_10000_cricket.sql.gz
+quantum_10000_database_bundle.zip
