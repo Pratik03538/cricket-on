@@ -1,0 +1,108 @@
+{
+  "source_match_count": 6879,
+  "format_counts": {
+    "1_over": 5354,
+    "5_over": 1218,
+    "20_over": 307
+  },
+  "unclassified_or_rejected_matches": 0,
+  "classification_basis": {
+    "1_over": "Turbo Classic title plus exactly one populated scoregrid over in each innings.",
+    "5_over": "Fast 5 title plus five populated first-innings overs; second innings may end early on chase.",
+    "20_over": "IPL/WPL title; first innings has up to 20 populated overs and if shorter is all out (10 wickets); second innings may end early."
+  },
+  "formats": {
+    "1_over": {
+      "match_count": 5354,
+      "scheduled_overs": 1,
+      "empty_over_placeholders_removed": 5354,
+      "second_innings_ended_early": 0,
+      "table_rows": {
+        "matches": 5354,
+        "source_payloads": 5354,
+        "innings": 10708,
+        "batting": 26918,
+        "bowling": 10708,
+        "overs": 10708,
+        "delivery_outcomes": 60164,
+        "tooltips": 40,
+        "match_quality": 5354,
+        "match_format": 5354
+      },
+      "essential_null_fields": {
+        "innings": 0,
+        "batting": 0,
+        "bowling": 0,
+        "delivery_outcomes": 0,
+        "empty_overs": 0
+      },
+      "integrity_check": "ok",
+      "foreign_key_errors": 0,
+      "sql_restore_integrity_check": "ok",
+      "sql_restore_foreign_key_errors": 0,
+      "sql_restore_table_counts_match": true
+    },
+    "5_over": {
+      "match_count": 1218,
+      "scheduled_overs": 5,
+      "empty_over_placeholders_removed": 98,
+      "second_innings_ended_early": 206,
+      "table_rows": {
+        "matches": 1218,
+        "source_payloads": 1218,
+        "innings": 2436,
+        "batting": 9622,
+        "bowling": 11946,
+        "overs": 11933,
+        "delivery_outcomes": 72175,
+        "tooltips": 40,
+        "match_quality": 1218,
+        "match_format": 1218
+      },
+      "essential_null_fields": {
+        "innings": 0,
+        "batting": 0,
+        "bowling": 0,
+        "delivery_outcomes": 0,
+        "empty_overs": 0
+      },
+      "integrity_check": "ok",
+      "foreign_key_errors": 0,
+      "sql_restore_integrity_check": "ok",
+      "sql_restore_foreign_key_errors": 0,
+      "sql_restore_table_counts_match": true
+    },
+    "20_over": {
+      "match_count": 307,
+      "scheduled_overs": 20,
+      "empty_over_placeholders_removed": 6,
+      "second_innings_ended_early": 144,
+      "table_rows": {
+        "matches": 307,
+        "source_payloads": 307,
+        "innings": 614,
+        "batting": 4710,
+        "bowling": 3515,
+        "overs": 11904,
+        "delivery_outcomes": 72798,
+        "tooltips": 40,
+        "match_quality": 307,
+        "match_format": 307
+      },
+      "essential_null_fields": {
+        "innings": 0,
+        "batting": 0,
+        "bowling": 0,
+        "delivery_outcomes": 0,
+        "empty_overs": 0
+      },
+      "integrity_check": "ok",
+      "foreign_key_errors": 0,
+      "sql_restore_integrity_check": "ok",
+      "sql_restore_foreign_key_errors": 0,
+      "sql_restore_table_counts_match": true
+    }
+  },
+  "delivery_semantics": "Populated source score-grid slots only; not a guaranteed full legal-ball sequence or per-ball batter/non-striker identity.",
+  "publication_note": "Aggregate metadata only. Bulk match/player/delivery rows are not committed to this public repository pending written provider redistribution permission."
+}
