@@ -161,6 +161,7 @@ def main() -> None:
                   batting_player_rows=(SELECT COUNT(*) FROM batting b WHERE b.match_id=match_quality.match_id),
                   bowling_player_rows=(SELECT COUNT(*) FROM bowling b WHERE b.match_id=match_quality.match_id)
             """)
+            dst.execute("DROP VIEW IF EXISTS v_format_matches")
             dst.execute("DROP TABLE IF EXISTS match_format")
             dst.execute("""
                 CREATE TABLE match_format(
