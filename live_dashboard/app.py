@@ -30,9 +30,25 @@ MAX_STREAMS = max(1, min(100, int(os.getenv("IC_MAX_WEBSOCKET_CONNECTIONS", "20"
 MAX_FIXTURE_AGE_HOURS = max(1.0, min(24.0, float(os.getenv("IC_MAX_FIXTURE_AGE_HOURS", "4"))))
 MAX_PAGES = max(1, min(50, int(os.getenv("IC_MAX_PAGES", "50"))))
 MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib")))
-PROVIDER_ENABLED = bool(not DEMO_MODE and WRITTEN_PERMISSION and PERMISSION_REFERENCE and
-                        FIXTURE_URL.startswith("https://") and WS_TEMPLATE.startswith("wss://") and
-                        ORIGIN.startswith("https://"))
+def provider_configuration_blockers():
+    """Return safe, non-secret reasons why the real provider connector cannot start."""
+    blockers = []
+    if DEMO_MODE:
+        blockers.append("DEMO_MODE is enabled; set DEMO_MODE=0")
+    if not WRITTEN_PERMISSION:
+        blockers.append("IC_WRITTEN_PERMISSION is not YES")
+    if not PERMISSION_REFERENCE:
+        blockers.append("IC_PERMISSION_REFERENCE is empty")
+    if not FIXTURE_URL.startswith("https://"):
+        blockers.append("IC_FIXTURE_LIST_URL must be an approved HTTPS endpoint")
+    if not WS_TEMPLATE.startswith("wss://") or "{match_id}" not in WS_TEMPLATE:
+        blockers.append("IC_WS_URL_TEMPLATE must be an approved WSS URL containing {match_id}")
+    if not ORIGIN.startswith("https://"):
+        blockers.append("IC_ORIGIN must be the approved HTTPS origin")
+    return blockers
+
+PROVIDER_BLOCKERS = tuple(provider_configuration_blockers())
+PROVIDER_ENABLED = not PROVIDER_BLOCKERS
 predictor = MultiFormatPredictor()
 
 def preview_matches():
@@ -371,7 +387,10 @@ async def lifespan(app):
         await hub.set_provider("CONNECTING","Permission gate passed; starting the configured provider feed.")
         task = asyncio.create_task(provider_loop(),name="approved-live-cricket-provider")
     else:
-        await hub.set_provider("DISCONNECTED","No live requests made. Written approval and approved feed settings are required.")
+        await hub.set_provider(
+            "DISCONNECTED",
+            "No live requests made. Configuration blockers: " + "; ".join(PROVIDER_BLOCKERS)
+        )
     yield
     hub.stop.set()
     if task:
@@ -389,7 +408,11 @@ async def index():
 @app.get("/api/health")
 async def health():
     return {"ok":True,"mode":"PREVIEW" if DEMO_MODE else ("LIVE CONNECTOR READY" if PROVIDER_ENABLED else "LIVE DISABLED"),
-            "provider_enabled":PROVIDER_ENABLED,"provider_status":hub.provider_status,
+            "demo_mode":DEMO_MODE,
+            "provider_enabled":PROVIDER_ENABLED,
+            "provider_blockers":list(PROVIDER_BLOCKERS),
+            "provider_status":hub.provider_status,
+            "provider_note":hub.provider_note,
             "model_loaded":predictor.loaded,"model_path_exists":MODEL_PATH.exists(),
             "matches":len((await hub.snapshot())["matches"])}
 
