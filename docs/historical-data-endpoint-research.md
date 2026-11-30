@@ -139,6 +139,39 @@ Observed public pages:
 - Completed match page: `/games/completed-game?id={MATCH_ID}&page=1`
 - Live match page: `/games/scoreboard-demo?id={MATCH_ID}&page=1`
 
+
+## Completed-match WebSocket diagnostic (2026-11-30)
+
+One completed match from the 100-fixture sample was tested using the user-supplied WebSocket route only:
+
+- Match ID: `306749QUANTUM2026`
+- WebSocket handshake: connected
+- `event_description`: `Match Complete - Chennai (V) won by 4 runs`
+- `scoreline`: `Gujarat (V) are 11 for 2, from 1.0 overs`
+- Previous innings in scoreboard: 15 runs, 0 wickets, 1 over
+- Current innings: 11 runs, 2 wickets, 1 over
+- Winner: Chennai (V)
+- Scoreboard array: 46 name/value entries
+- Score-event array: only 4 entries in the captured message, with ball identifiers `0.30003` through `0.60006`
+
+The 46 scoreboard entries contain current innings summary, two batter names/runs/strike values, both innings' runs/wickets/overs, team names and winner. This message did not provide a complete batting card, bowler figures, extras, dismissal/fall-of-wicket table, or the full delivery sequence for both innings. The first two balls and the first innings' individual balls are not present in this captured `event.score` array.
+
+Two subsequent messages were of type `match_update` and `lineups`; this probe recorded only their top-level keys, not full payloads.
+
+Diagnostic workflow:
+https://github.com/Pratik03538/cricket-on/actions/runs/46369026786
+
+Diagnostic artifact (7-day retention):
+https://github.com/Pratik03538/cricket-on/actions/runs/46369026786/artifacts/15353886374
+
+**Conclusion:** the supplied WebSocket returns a completed-match summary and a partial ball-event list for this one tested match. It is not yet proven to provide a full historical scorecard or complete ball-by-ball archive.
+
+## Bulk extraction permission
+
+Decimal Data's published Terms of Website Use (last updated 15 September 2026) prohibit automated access/extraction and bulk downloads of website content without prior written consent. They also state that evaluation/demo credentials do not grant production feed/API access; production feeds/APIs require a separate agreement and authentication. See: https://www.decimaldatagroup.com/terms-of-use
+
+Until the provider's written permission and the documented historical/detail API contract are available, do not automate the same feed over all 100 IDs or publish bulk match data. The current work is limited to a single-match diagnostic.
+
 ## Official historical IPL data route
 
 Decimal Data's official historical cricket data page advertises timestamped ball-by-ball history and explicitly lists IPL coverage:
