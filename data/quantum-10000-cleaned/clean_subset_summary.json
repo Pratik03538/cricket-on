@@ -1,0 +1,42 @@
+{
+  "source_dataset": "quantum_10000_matches.parquet",
+  "source_match_count": 10000,
+  "strict_clean_match_count": 6879,
+  "excluded_match_count": 3121,
+  "excluded_by_availability": {
+    "fixture_only": 3111,
+    "scorecard_only": 9,
+    "scoregrid_only": 1
+  },
+  "selection_rule": [
+    "scorecard and scoregrid available",
+    "exactly two innings",
+    "both innings have score totals and batting/bowling players",
+    "all essential batting fields are non-null",
+    "all essential bowling fields are non-null",
+    "populated over and delivery outcome rows exist",
+    "all delivery outcome codes are non-empty",
+    "source payloads and row counts reconcile with match quality manifest"
+  ],
+  "normalized_row_counts": {
+    "matches": 6879,
+    "source_payloads": 6879,
+    "innings": 13758,
+    "batting": 41250,
+    "bowling": 26169,
+    "overs": 40003,
+    "delivery_outcomes": 205137,
+    "tooltips": 40,
+    "match_quality": 6879
+  },
+  "validation": {
+    "essential_null_fields": 0,
+    "sqlite_integrity_check": "ok",
+    "foreign_key_errors": 0,
+    "sql_restore_integrity_check": "ok",
+    "sql_restore_foreign_key_errors": 0,
+    "sql_restore_table_counts_match": true
+  },
+  "delivery_limitation": "delivery_outcomes are populated provider score-grid slots, not a guaranteed complete legal-ball event sequence or per-ball batter/non-striker record.",
+  "publication_note": "Aggregate metadata only. Do not publish bulk match/player/delivery rows in this public repository without written provider redistribution permission."
+}
