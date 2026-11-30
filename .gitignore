@@ -30,3 +30,8 @@ quantum_clean_database_bundle.zip
 # Local format-separated database exports
 quantum_3_format_databases/
 quantum_3_formats_clean_databases.zip
+
+# Local live chase model artifacts and match-level analysis exports
+quantum_20_over_live_state_analysis/
+quantum_20_over_live_chase_predictor.zip
+next_ball_binary_models.joblib
