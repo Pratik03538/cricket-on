@@ -35,3 +35,7 @@ quantum_3_formats_clean_databases.zip
 quantum_20_over_live_state_analysis/
 quantum_20_over_live_chase_predictor.zip
 next_ball_binary_models.joblib
+
+# Local dashboard model weights and provider config
+live_dashboard/models/*.joblib
+live_dashboard/.env

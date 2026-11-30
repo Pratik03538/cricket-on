@@ -1,42 +1,55 @@
 # Quantum Cricket Live Center
 
-One animated screen for all 1-over, 5-over and 20-over match cards. Built for local PyCharm use with FastAPI and browser WebSocket updates.
+One-screen dashboard for all 1-over, 5-over and 20-over matches. FastAPI
+serves the UI and browser WebSocket; each match card updates as a provider event
+arrives. Filters only change the view; all fixture cards stay on the feed.
 
 ## Run in PyCharm (Windows)
 
-\`\`\`powershell
+```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env
 python run.py
-\`\`\`
+```
 
-Open http://127.0.0.1:8765. Default mode is clearly labelled **PREVIEW / NOT LIVE** and uses synthetic sample cards.
+Open http://127.0.0.1:8765. Default mode is **PREVIEW / NOT LIVE** and uses
+synthetic sample cards.
 
-## Authorized provider connection
+## Connect local trained AI models
 
-The connector is disabled by default. Published provider terms require written authorization before automated monitoring/extraction. A demo login or a diagnostic endpoint that responds is not production-feed permission.
+The model loader expects `models/multiformat_models.joblib` (or `MODEL_PATH`
+in `.env`). The private artifact contains 1/5/20-over models for innings 1
+and 2. When loaded, a new match state triggers a new winner estimate. Missing
+weights show **MODEL NOT LOADED**; the app never fabricates a win percentage.
 
-After obtaining written authorization and production feed documentation, configure the approved fixture list and per-match WSS template in \`.env\`:
+The model artifact is deliberately excluded from public Git. Use a private
+local copy and do not commit the `.joblib` file.
 
-- \`DEMO_MODE=0\`
-- \`PROVIDER_WRITTEN_PERMISSION=YES\`
-- \`PROVIDER_PERMISSION_REFERENCE=<private approval reference>\`
-- \`PROVIDER_FIXTURE_LIST_URL=https://...\`
-- \`PROVIDER_WS_URL_TEMPLATE=wss://.../{match_id}\`
-- \`PROVIDER_ORIGIN=https://approved-origin.example\`
+## Authorized provider feed
 
-Never commit \`.env\`, tokens, credentials, raw provider responses or private datasets. Fixture response may be a list or contain \`matches\`/\`fixtures\`; websocket messages are JSON. Map the provider's exact production field names in \`app.py\` if the approved schema differs. All fixture cards stay visible; \`MAX_MATCH_STREAMS\` limits concurrent sockets.
+The connector is disabled by default. Obtain written provider authorization
+and the official production API/WebSocket contract before enabling automated
+monitoring. A demo login or a diagnostic endpoint responding is not permission.
 
-## Prediction display
+After approval, set these local `.env` values:
+- `DEMO_MODE=0`
+- `PROVIDER_WRITTEN_PERMISSION=YES`
+- `PROVIDER_PERMISSION_REFERENCE=<private approval reference>`
+- `PROVIDER_FIXTURE_LIST_URL=https://...`
+- `PROVIDER_WS_URL_TEMPLATE=wss://.../{match_id}`
+- `PROVIDER_ORIGIN=https://approved-origin.example`
 
-This public source package contains no model weights or provider datasets. It displays win probabilities only when a connected live feed provides explicit \`win_a\`/\`win_b\` fields. Preview percentages are synthetic and not predictions. Add locally trained models only on your own machine; do not commit weights.
+Do not commit `.env`, credentials, provider responses, raw data or model
+weights. The generic adapter may need field mapping from the approved production
+schema. All discovered fixtures are shown; concurrent sockets are bounded by
+`MAX_MATCH_STREAMS` (default 20).
 
 ## Checks
 
-\`\`\`bash
+```bash
 python -m unittest discover -s tests -v
 python -m compileall -q .
 node --check web/app.js
-\`\`\`
+```
