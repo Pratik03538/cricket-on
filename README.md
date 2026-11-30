@@ -70,3 +70,9 @@ python -m unittest discover -s tests -v
 python -m json.tool schemas/match-record.schema.json >/dev/null
 python tools/validate_sample.py
 ```
+
+## Live multi-format dashboard
+
+See [LIVE_DASHBOARD.md](LIVE_DASHBOARD.md) for the PyCharm-ready one-screen
+live match center (1-over, 5-over and 20-over), preview setup, model training
+and the provider authorization gate. Source bundle: `live_dashboard/`.
