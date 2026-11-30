@@ -1,6 +1,15 @@
 # Quantum Cricket Live Center
 
-A PyCharm-ready one-screen dashboard for real-time Intelligent Cricket / QUANTUM matches, once the provider-approved feed is enabled. It brings 1-over, 5-over and 20-over fixtures onto one board, with filters/search, live score/overs, target/RRR, recent-ball chips and local XGBoost win probabilities.
+A PyCharm-ready one-screen dashboard for Intelligent Cricket / QUANTUM matches, once the provider-approved feed is enabled. It brings 1-over, 5-over and 20-over fixtures onto one board, with filters/search, live score/overs, target/RRR, recent-ball chips and local XGBoost win probabilities.
+
+## Understand the two connections
+
+The dashboard has two different connections:
+
+- **Dashboard channel:** browser to this FastAPI app. It can be online even when no cricket provider is connected.
+- **Provider feed:** this app to the approved fixture API and the per-match WebSocket. Only provider events can populate real match scores.
+
+The header now reports dashboard-channel health separately from provider status. The provider status panel shows the server's current provider note. A successful fixture-list request is not treated as proof that a score WebSocket is streaming; live-feed wording is shown only after a match event reaches the app.
 
 ## Provider access: read before enabling
 
@@ -19,13 +28,13 @@ git pull --ff-only
 cd live_dashboard
 
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ~~~
 
-Open live_dashboard as the PyCharm project and select .venv\Scripts\python.exe as its interpreter.
+Open live_dashboard as the PyCharm project and select .venv\\Scripts\\python.exe as its interpreter.
 
 Run:
 
