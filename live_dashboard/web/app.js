@@ -43,9 +43,9 @@ function predictionText(m){
  const a=pct(p&&p.win_a),b=pct(p&&p.win_b);
  if(a!==null&&b!==null)return a.toFixed(1)+"% / "+b.toFixed(1)+"%";
  if(!modelLoaded)return modelError?"MODEL LOAD ERROR":"MODEL WEIGHTS NOT FOUND";
- if(p.reason==="FIRST_BATTING_TEAM_UNKNOWN")return "WAITING FOR INNINGS MAPPING";
- if(p.reason==="MODEL_SLOT_NOT_FOUND"||p.reason==="FORMAT_INNINGS_MODEL_MISSING")return "MODEL SLOT NOT AVAILABLE";
- if(p.reason==="MODEL_NOT_LOADED")return "MODEL NOT LOADED";
+ if(p&&p.reason==="FIRST_BATTING_TEAM_UNKNOWN")return "WAITING FOR INNINGS MAPPING";
+ if(p&&(p.reason==="MODEL_SLOT_NOT_FOUND"||p.reason==="FORMAT_INNINGS_MODEL_MISSING"))return "MODEL SLOT NOT AVAILABLE";
+ if(p&&p.reason==="MODEL_NOT_LOADED")return "MODEL NOT LOADED";
  return "PREDICTION WAITING FOR SCORE";
 }
 function card(m,i){
