@@ -556,6 +556,9 @@ def normalize_event(message, previous):
     if wickets is None:
         wickets = _num(innings_wickets_value)
 
+    previous_innings = _num(previous.get("innings"), innings) or innings
+    innings_changed = previous_innings != innings
+
     # De-duplicate delivery IDs across the whole innings. Some provider packets
     # repeat the most recent balls; only genuinely new/corrected balls affect totals.
     incoming_chips = []
@@ -593,8 +596,10 @@ def normalize_event(message, previous):
         or innings_runs_value not in (None, "")
     )
     if not has_authoritative_totals:
-        runs = int(out.get("runs") or 0) + delta_runs
-        wickets = int(out.get("wickets") or 0) + delta_wickets
+        base_runs = 0 if innings_changed else int(out.get("runs") or 0)
+        base_wickets = 0 if innings_changed else int(out.get("wickets") or 0)
+        runs = base_runs + delta_runs
+        wickets = base_wickets + delta_wickets
     else:
         runs = runs if runs is not None else int(out.get("runs") or 0)
         wickets = wickets if wickets is not None else int(out.get("wickets") or 0)
@@ -730,7 +735,7 @@ def normalize_event(message, previous):
     if description:
         out["status"] = description
 
-    history = list(out.get("last_balls") or [])
+    history = [] if innings_changed else list(out.get("last_balls") or [])
     history.extend(new_chips)
     history.sort(key=lambda item: item.get("timestamp") or item.get("ball") or "")
     out["last_balls"] = history[-8:]
