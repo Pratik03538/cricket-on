@@ -48,7 +48,7 @@ class MultiFormatPredictor:
             legal=min(maximum*6,max(0,int(float(over)))*6+max(0,min(6,int(float(ball or 0)))))
             remaining=max(0,maximum*6-legal); events=list(match.get("last_balls") or [])[-6:]
             recent=[int(x.get("runs") or 0) for x in events]
-            wkts=[int(x.get("kind")=="wicket" or x.get("is_wicket")) for x in events]
+            wkts=[int(bool(x.get("kind")=="wicket" or x.get("is_wicket"))) for x in events]
             rr=runs/max(legal/6,1/6); target=int(match.get("target") or 0) if innings=="2" else 0
             need=max(0,target-runs) if innings=="2" else 0
             rrr=need/max(remaining/6,1/6) if innings=="2" and remaining else (99 if innings=="2" else 0)
@@ -79,4 +79,4 @@ class MultiFormatPredictor:
                     "model_name":entry.get("model_name","XGBoost"),
                     "note":"Estimate on historical virtual matches; not a guaranteed outcome."}
         except KeyError:return {"available":False,"reason":"MODEL_SLOT_NOT_FOUND"}
-        except Exception as exc:return {"available":False,"reason":"PREDICTION_ERROR: "+type(exc).__name__}
+        except Exception as exc:return {"available":False,"reason":"PREDICTION_ERROR: "+type(exc).__name__+": "+str(exc)[:160]}
