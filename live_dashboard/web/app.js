@@ -38,10 +38,12 @@ function refreshFeedBadges(){
  document.querySelectorAll(".feed-state").forEach(el=>{
   const hasEvent=el.dataset.hasEvent==="1",streamUp=el.dataset.stream==="1";
   const t=Number(el.dataset.eventAt||0),age=t?Math.max(0,Math.floor(now-t)):null;
-  if(!hasEvent){el.textContent=streamUp?"SOCKET CONNECTED · WAITING":"FIXTURE ONLY";return}
-  if(age<=35){el.textContent=streamUp?"LIVE · "+age+"s AGO":"RECENT EVENT · "+age+"s AGO"}
-  else if(streamUp){el.textContent="CONNECTED · NO NEW EVENT FOR "+age+"s"}
-  else{el.textContent="RECONNECTING · LAST EVENT "+age+"s AGO"}
+  if(!hasEvent){el.classList.add("feed-waiting");el.classList.remove("feed-stale");el.textContent=streamUp?"SOCKET CONNECTED · WAITING":"FIXTURE ONLY";return}
+  el.classList.remove("feed-waiting");
+  if(age===null){el.classList.add("feed-stale");el.textContent="EVENT TIME UNKNOWN";return}
+  if(age<=35 && streamUp){el.classList.remove("feed-stale");el.textContent="LIVE · "+age+"s AGO"}
+  else if(streamUp){el.classList.add("feed-stale");el.textContent="CONNECTED · NO NEW EVENT FOR "+age+"s"}
+  else{el.classList.add("feed-stale");el.textContent="RECONNECTING · LAST EVENT "+age+"s AGO"}
  });
 }
 setInterval(refreshFeedBadges,1000);
