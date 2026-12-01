@@ -142,7 +142,7 @@ def normalize_fixture(raw):
             "overs_text":"0.0", "score1":None, "score2":None, "target":None,
             "required_run_rate":None, "current_batting_team":None, "first_batting_team":None,
             "last_balls":[], "winner":None, "prediction":None, "source":"FIXTURE LIST",
-            "feed_connected":False}
+            "feed_connected":False, "stream_connected":False, "last_event_at":None}
 
 def is_current_live_fixture(fixture, now=None):
     if "match in progress" not in str(fixture.get("status") or "").casefold():
@@ -211,10 +211,24 @@ def normalize_event(message, previous):
     sm = re.search(r"are\s+(\d+)\s+for\s+(\d+)", scoreline, re.I)
     if runs is None and sm: runs = int(sm.group(1))
     if wickets is None and sm: wickets = int(sm.group(2))
-    over = _num(pairs.get("current innings overs"), 0) or 0
-    part = _num(pairs.get("current innings part overs"), 0) or 0
+    raw_over = pairs.get("current innings overs")
+    raw_part = pairs.get("current innings part overs")
+    innings_over = pairs.get(f"overs.{innings}")
     om = re.search(r"from\s+(\d+\.\d+)\s+overs?", scoreline, re.I)
-    over_text = om.group(1) if om else f"{over}.{part}"
+    if om:
+        over_text = om.group(1)
+    else:
+        candidate_over = raw_over if raw_over not in (None, "") else innings_over
+        candidate_text = str(candidate_over).strip() if candidate_over is not None else ""
+        decimal_over = re.search(r"\b(\d+\.\d+)\b", candidate_text)
+        if decimal_over:
+            over_text = decimal_over.group(1)
+        elif candidate_over is not None:
+            whole = _num(candidate_over, 0) or 0
+            part = _num(raw_part, 0) or 0
+            over_text = f"{whole}.{part}"
+        else:
+            over_text = "0.0"
     runs = runs if runs is not None else int(out.get("runs") or 0)
     wickets = wickets if wickets is not None else int(out.get("wickets") or 0)
     out.update({"runs":runs,"wickets":wickets,"score":f"{runs}/{wickets}","over":over_text,"overs_text":over_text})
@@ -260,9 +274,12 @@ def normalize_event(message, previous):
     history.sort(key=lambda x:x.get("timestamp") or "")
     out["last_balls"] = history[-8:]
     out["last_ball"] = out["last_balls"][-1]["label"] if out["last_balls"] else "—"
+    event_time = time.time()
     out["feed_connected"] = True
+    out["stream_connected"] = True
+    out["last_event_at"] = event_time
     out["source"] = "LIVE FEED"
-    out["updated_at"] = time.time()
+    out["updated_at"] = event_time
     return out
 
 class MatchHub:
@@ -358,6 +375,9 @@ async def stream_match(fixture, completed_ids):
             async with websockets.connect(url,origin=ORIGIN,ping_interval=20,ping_timeout=20,
                                           open_timeout=12,max_size=2*1024*1024) as socket:
                 delay = 1.5
+                state["stream_connected"] = True
+                state["stream_connected_at"] = time.time()
+                await hub.upsert(state)
                 await hub.set_provider(
                     "STREAM_CONNECTED",
                     f"Live WebSocket handshake succeeded for match {mid}; waiting for the first score event."
@@ -381,10 +401,22 @@ async def stream_match(fixture, completed_ids):
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            await hub.set_provider("RECONNECTING",f"One or more match streams are reconnecting ({type(exc).__name__}).")
-            await asyncio.sleep(delay); delay = min(delay*1.8,30)
+            state["stream_connected"] = False
+            state["stream_disconnected_at"] = time.time()
+            await hub.upsert(state)
+            await hub.set_provider("RECONNECTING",f"Match {mid} stream disconnected ({type(exc).__name__}); reconnecting.")
+            await asyncio.sleep(delay)
+            delay = min(delay*1.8,30)
         else:
-            return
+            # A clean upstream close is still a disconnect: reconnect instead of
+            # leaving this match without updates until the next fixture poll.
+            if not hub.stop.is_set():
+                state["stream_connected"] = False
+                state["stream_disconnected_at"] = time.time()
+                await hub.upsert(state)
+                await hub.set_provider("RECONNECTING",f"Match {mid} stream closed normally; reconnecting.")
+                await asyncio.sleep(delay)
+                delay = min(delay*1.8,30)
 
 async def provider_loop():
     completed_ids = set()
