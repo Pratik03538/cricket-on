@@ -252,50 +252,80 @@ def _team_slot(name, match):
     return None
 
 
+def _format_over_ball(over, ball):
+    """Format provider over/ball counters as cricket notation; ball six rolls over."""
+    over_number = _num(over)
+    ball_number = _num(ball)
+    if over_number is None or ball_number is None or ball_number < 0:
+        return None
+    over_number += ball_number // 6
+    ball_number = ball_number % 6
+    return f"{over_number}.{ball_number}"
+
+
+def _ball_identifier_over(value):
+    """Parse IDs such as 4.40044 and 0.60006 into cricket over notation."""
+    if value in (None, ""):
+        return None
+    match = re.match(r"^\s*(\d+)\.(\d+)", str(value))
+    if not match:
+        return None
+    # Decimal Cricket IDs encode the delivery ordinal in the first digit after
+    # the dot (e.g. 4.40044); a six represents the completed sixth ball.
+    return _format_over_ball(match.group(1), match.group(2)[0])
+
+
+def _over_ball_count(value):
+    match = re.fullmatch(r"\s*(\d+)\.(\d)\s*", str(value or ""))
+    if not match:
+        return None
+    return int(match.group(1)) * 6 + int(match.group(2))
+
+
 def _scoregrid_over_text(scoregrid, innings):
-    """Extract a legal-over display from the scoregrid's current innings rows."""
+    """Find the newest valid ball/over counter in this innings' scoregrid."""
     if not isinstance(scoregrid, dict):
         return None
     overs = scoregrid.get("overs")
     rows = overs.get(f"inns{innings}") if isinstance(overs, dict) else None
+    candidates = []
+
+    def add(value):
+        parsed = _ball_identifier_over(value)
+        if parsed is None and value not in (None, ""):
+            text = str(value).strip()
+            if re.fullmatch(r"\d+\.\d", text):
+                parsed = text
+        if parsed is not None:
+            candidates.append(parsed)
 
     def inspect(node):
         if isinstance(node, dict):
-            # Feed ball identifiers look like 4.40044; the first digit after
-            # the dot is the delivery number shown in cricket over notation.
-            for key in ("ball", "ball_id", "ball_number", "delivery", "last_ball", "next_ball"):
-                value = node.get(key)
-                if value not in (None, ""):
-                    match = re.match(r"^\s*(\d+)\.(\d)", str(value))
-                    if match:
-                        return f"{int(match.group(1))}.{int(match.group(2))}"
-            for key in ("over_text", "overs_text", "current_over", "over_display", "over", "over_number", "over_no", "over_num"):
-                value = node.get(key)
-                if value not in (None, ""):
-                    text = str(value).strip()
-                    match = re.fullmatch(r"(\d+)\.(\d)", text)
-                    if match:
-                        return f"{int(match.group(1))}.{int(match.group(2))}"
-            for value in reversed(list(node.values())):
-                found = inspect(value)
-                if found:
-                    return found
+            over_part = next((node.get(k) for k in ("over_number", "over_no", "over_num", "over") if node.get(k) not in (None, "")), None)
+            ball_part = next((node.get(k) for k in ("ball_number", "ball_no", "delivery_number", "delivery_no", "ball_num") if node.get(k) not in (None, "")), None)
+            if over_part is not None and ball_part is not None:
+                combined = _format_over_ball(over_part, ball_part)
+                if combined is not None:
+                    candidates.append(combined)
+            for key in ("ball", "ball_id", "delivery", "delivery_id", "last_ball", "next_ball"):
+                if node.get(key) not in (None, ""):
+                    add(node[key])
+            for key in ("over_text", "overs_text", "current_over", "over_display", "overs"):
+                if node.get(key) not in (None, ""):
+                    add(node[key])
+            for value in node.values():
+                inspect(value)
         elif isinstance(node, list):
-            for value in reversed(node):
-                found = inspect(value)
-                if found:
-                    return found
+            for value in node:
+                inspect(value)
+
+    inspect(rows)
+    for key in ("current_over", "over_text", "overs_text", "last_ball", "next_ball"):
+        if scoregrid.get(key) not in (None, ""):
+            add(scoregrid[key])
+    if not candidates:
         return None
-
-    found = inspect(rows)
-    if found:
-        return found
-    return inspect({
-        key: scoregrid.get(key)
-        for key in ("current_over", "over_text", "overs_text", "last_ball", "next_ball")
-        if key in scoregrid
-    })
-
+    return max(candidates, key=lambda value: _over_ball_count(value) or 0)
 
 def _scoregrid_delivery_events(scoregrid, innings):
     """Extract per-ball rows from the provider's observed scoregrid innings array."""
@@ -304,13 +334,18 @@ def _scoregrid_delivery_events(scoregrid, innings):
     overs = scoregrid.get("overs")
     rows = overs.get(f"inns{innings}") if isinstance(overs, dict) else None
     found = []
-    ball_keys = ("ball", "ball_id", "ball_number", "delivery", "delivery_id")
+    ball_keys = ("ball", "ball_id", "delivery", "delivery_id")
     run_keys = ("runs", "total_runs", "run", "runs_scored", "run_scored", "batsman_runs")
     result_keys = ("result", "outcome_code", "event_code", "outcome")
 
     def walk(node):
         if isinstance(node, dict):
             ball = next((node.get(k) for k in ball_keys if node.get(k) not in (None, "")), None)
+            if ball is None:
+                over_part = next((node.get(k) for k in ("over_number", "over_no", "over_num") if node.get(k) not in (None, "")), None)
+                ball_part = next((node.get(k) for k in ("ball_number", "ball_no", "delivery_number", "delivery_no", "ball_num") if node.get(k) not in (None, "")), None)
+                if over_part is not None and ball_part is not None:
+                    ball = f"{over_part}.{ball_part}"
             raw_runs = next((node.get(k) for k in run_keys if node.get(k) not in (None, "")), None)
             result = next((node.get(k) for k in result_keys if node.get(k) not in (None, "")), None)
             if ball is not None and (raw_runs is not None or result is not None):
@@ -509,8 +544,26 @@ def normalize_event(message, previous):
         event["score"] = score_items
 
     pairs = _scoreboard_pairs(event.get("scoreboard"))
-    if grid_over and pairs.get("current innings overs") in (None, ""):
-        pairs["current innings overs"] = grid_over
+    if grid_over:
+        raw_current_over = pairs.get("current innings overs")
+        raw_part_over = pairs.get("current innings part overs")
+        raw_over_text = str(raw_current_over).strip() if raw_current_over not in (None, "") else ""
+        if not re.fullmatch(r"\d+\.\d", raw_over_text):
+            # Provider scoreboard sometimes sends only whole overs ("2") while
+            # scoregrid carries the current ball ("2.4"). Prefer scoregrid precision.
+            pairs["current innings overs"] = grid_over
+        else:
+            existing_balls = _over_ball_count(raw_over_text)
+            grid_balls = _over_ball_count(grid_over)
+            if grid_balls is not None and (existing_balls is None or grid_balls >= existing_balls):
+                pairs["current innings overs"] = grid_over
+        if raw_part_over not in (None, "") and raw_current_over not in (None, ""):
+            composed = _format_over_ball(raw_current_over, raw_part_over)
+            current_value = pairs.get("current innings overs")
+            composed_balls = _over_ball_count(composed) if composed else None
+            current_balls = _over_ball_count(current_value) if current_value else None
+            if composed_balls is not None and (current_balls is None or composed_balls > current_balls):
+                pairs["current innings overs"] = composed
     if isinstance(scoregrid_payload, dict):
         pairs.setdefault("current innings", str(grid_innings))
         if grid_team:
@@ -633,9 +686,9 @@ def normalize_event(message, previous):
     previous_over = str(out.get("over") or "0.0")
     if over_text is None and new_chips:
         for chip in reversed(new_chips):
-            ball_match = re.match(r"^\s*(\d+)\.(\d)", str(chip.get("ball") or ""))
-            if ball_match:
-                over_text = f"{int(ball_match.group(1))}.{int(ball_match.group(2))}"
+            parsed_over = _ball_identifier_over(chip.get("ball"))
+            if parsed_over is not None:
+                over_text = parsed_over
                 break
     if over_text is None and raw_over not in (None, "") and raw_part not in (None, ""):
         whole = _num(raw_over, 0) or 0
