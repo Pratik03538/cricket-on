@@ -138,6 +138,71 @@ class LiveFeedTests(unittest.TestCase):
         }
         self.assertEqual("3.4", normalize_event(innings_fallback, fixture)["over"])
 
+    def test_heartbeat_preserves_last_score_and_decimal_overs(self):
+        fixture = normalize_fixture({
+            "match_id": "heartbeat-test",
+            "match_name": "QUANTUM: Punjab (V) v Hyderabad (V), Fast 5 Match 10",
+        })
+        first = normalize_event({
+            "event": {
+                "scoreline": "Hyderabad (V) are 8 for 0, from 0.2 overs",
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "Hyderabad (V)"},
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "8"},
+                    {"name": "Current Innings Wickets", "value": "0"},
+                    {"name": "Current Innings Overs", "value": "0"},
+                    {"name": "Current Innings Part Overs", "value": "2"},
+                    {"name": "Max Overs", "value": "5"},
+                    {"name": "runs.1", "value": "8"},
+                    {"name": "wkts.1", "value": "0"},
+                    {"name": "overs.1", "value": "0.2"},
+                    {"name": "batting.1", "value": "Hyderabad (V)"},
+                ],
+            }
+        }, fixture)
+        self.assertEqual("0.2", first["over"])
+        self.assertEqual({"runs": 8, "wickets": 0, "overs": "0.2"}, first["team_scores"]["team2"])
+        self.assertEqual(1, first["score_update_count"])
+
+        heartbeat = normalize_event({
+            "event": {
+                "event_description": "Match in Progress - Match Stable",
+                "scoreboard": [
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Batting Team", "value": "Hyderabad (V)"},
+                    {"name": "overs.1", "value": "0"},
+                ],
+            }
+        }, first)
+        self.assertEqual("0.2", heartbeat["over"])
+        self.assertEqual(8, heartbeat["runs"])
+        self.assertEqual({"runs": 8, "wickets": 0, "overs": "0.2"}, heartbeat["team_scores"]["team2"])
+        self.assertEqual(1, heartbeat["score_update_count"])
+        self.assertEqual(first["last_score_update_at"], heartbeat["last_score_update_at"])
+        self.assertEqual(2, heartbeat["event_count"])
+
+        second_score = normalize_event({
+            "event": {
+                "scoreline": "Hyderabad (V) are 10 for 0, from 0.4 overs",
+                "scoreboard": [
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Batting Team", "value": "Hyderabad (V)"},
+                    {"name": "Current Innings Runs", "value": "10"},
+                    {"name": "Current Innings Wickets", "value": "0"},
+                    {"name": "Current Innings Overs", "value": "0"},
+                    {"name": "Current Innings Part Overs", "value": "4"},
+                    {"name": "runs.1", "value": "10"},
+                    {"name": "wkts.1", "value": "0"},
+                    {"name": "overs.1", "value": "0.4"},
+                    {"name": "batting.1", "value": "Hyderabad (V)"},
+                ],
+            }
+        }, heartbeat)
+        self.assertEqual("0.4", second_score["over"])
+        self.assertEqual(10, second_score["runs"])
+        self.assertEqual(2, second_score["score_update_count"])
+
     def test_incremental_ball_and_wicket_events(self):
         fixture = normalize_fixture({"match_id": "x", "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2"})
         first = normalize_event({"event": {"score": [
