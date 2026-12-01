@@ -258,6 +258,64 @@ class LiveFeedTests(unittest.TestCase):
         ]}}, first)
         self.assertEqual(["1", "W", "WD"], [x["label"] for x in second["last_balls"]])
 
+    def test_incremental_ball_updates_runs_wickets_and_over_without_scoreboard(self):
+        fixture = normalize_fixture({
+            "match_id": "ball-delta",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        first_message = {
+            "event": {"score": [
+                {"ball": "0.10001", "result": "4 runs", "runs": 4, "timestamp": "2026-12-01T10:00:01Z"},
+            ]}
+        }
+        first = normalize_event(first_message, fixture)
+        self.assertEqual(4, first["runs"])
+        self.assertEqual(0, first["wickets"])
+        self.assertEqual("0.1", first["over"])
+
+        repeated = normalize_event(first_message, first)
+        self.assertEqual(4, repeated["runs"])
+        self.assertEqual(first["score_update_count"], repeated["score_update_count"])
+
+        second = normalize_event({"event": {"score": [
+            {"ball": "0.20002", "result": "Ct", "runs": 0, "timestamp": "2026-12-01T10:00:02Z"},
+        ]}}, repeated)
+        self.assertEqual(4, second["runs"])
+        self.assertEqual(1, second["wickets"])
+        self.assertEqual("0.2", second["over"])
+        self.assertEqual("4/1", second["score"])
+
+    def test_scoregrid_delivery_rows_update_top_level_score_without_event_channel(self):
+        fixture = normalize_fixture({
+            "match_id": "scoregrid-delivery",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        first_message = {"msg_type": "scoregrid", "scoregrid": {
+            "bat_now": "A (V)", "inns_now": 1,
+            "overs": {"inns1": [
+                {"ball": "0.10001", "runs": 4, "result": "4 runs"},
+            ]},
+        }}
+        first = normalize_event(first_message, fixture)
+        self.assertEqual(4, first["runs"])
+        self.assertEqual("0.1", first["over"])
+        self.assertEqual("A (V)", first["current_batting_team"])
+
+        repeated = normalize_event(first_message, first)
+        self.assertEqual(4, repeated["runs"])
+        self.assertEqual(first["score_update_count"], repeated["score_update_count"])
+
+        next_message = {"msg_type": "scoregrid", "scoregrid": {
+            "bat_now": "A (V)", "inns_now": 1,
+            "overs": {"inns1": [
+                {"ball": "0.10001", "runs": 4, "result": "4 runs"},
+                {"ball": "0.20002", "runs": 2, "result": "2 runs"},
+            ]},
+        }}
+        second = normalize_event(next_message, repeated)
+        self.assertEqual(6, second["runs"])
+        self.assertEqual("0.2", second["over"])
+
     def test_scorecard_channel_updates_current_innings_and_both_team_scores(self):
         fixture = normalize_fixture({
             "match_id": "scorecard-feed",
