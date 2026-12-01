@@ -28,6 +28,7 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual("Chennai (V)", row["team1"])
         self.assertEqual("Gujarat (V)", row["team2"])
         self.assertEqual(1, row["format_overs"])
+        self.assertEqual("FIXTURE LIST", row["source"])
         self.assertEqual("MA Chidambaram Stadium", row["venue"])
         self.assertEqual(
             "https://widget.decimalcricket.net/?id=306749QUANTUM2026",
