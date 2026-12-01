@@ -44,8 +44,8 @@ def provider_configuration_blockers():
         return blockers
 
     if DATA_PROVIDER == "cricapi":
-        # CricketData documents keyless access to most endpoints with a longer
-        # freshness delay; CRICAPI_API_KEY is optional, never hard-coded.
+        if not CRICAPI_API_KEY:
+            blockers.append("CRICAPI_API_KEY is empty; obtain a CricketData API key and set it in live_dashboard/.env")
         return blockers
 
     if DATA_PROVIDER in {"intelligentcricket", "quantum"}:
