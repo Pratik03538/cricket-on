@@ -437,6 +437,65 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual(2, updated["score_update_count"])
         self.assertIn("live_scorecard", updated)
 
+
+    def test_scoregrid_fractional_ball_overrides_stale_integer_scoreboard_over(self):
+        fixture = normalize_fixture({
+            "match_id": "scoregrid-over-precedence",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        updated = normalize_event({
+            "event": {
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "A (V)"},
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "14"},
+                    {"name": "Current Innings Wickets", "value": "0"},
+                    {"name": "Current Innings Overs", "value": "2"},
+                ],
+            },
+            "scoregrid": {
+                "bat_now": "A (V)",
+                "inns_now": 1,
+                "overs": {"inns1": [
+                    {"ball": "2.30023"},
+                    {"ball": "2.40024"},
+                ]},
+            },
+        }, fixture)
+        self.assertEqual("2.4", updated["over"])
+        self.assertEqual("2.4", updated["team_scores"]["team1"]["overs"])
+
+    def test_sixth_ball_identifier_rolls_into_next_over(self):
+        fixture = normalize_fixture({
+            "match_id": "sixth-ball-rollover",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        updated = normalize_event({
+            "event": {"score": [
+                {"ball": "0.60006", "result": "6 runs", "runs": 6},
+            ]}
+        }, fixture)
+        self.assertEqual(6, updated["runs"])
+        self.assertEqual("1.0", updated["over"])
+
+    def test_scoregrid_over_number_and_ball_number_fields_are_combined(self):
+        fixture = normalize_fixture({
+            "match_id": "split-over-fields",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        updated = normalize_event({
+            "msg_type": "scoregrid",
+            "scoregrid": {
+                "bat_now": "A (V)",
+                "inns_now": 1,
+                "overs": {"inns1": [
+                    {"over_number": 2, "ball_number": 4, "total_runs": 11},
+                ]},
+            },
+        }, fixture)
+        self.assertEqual("2.4", updated["over"])
+        self.assertEqual(11, updated["runs"])
+
     def test_scoregrid_channel_updates_over_from_ball_identifier(self):
         fixture = normalize_fixture({
             "match_id": "scoregrid-over",
