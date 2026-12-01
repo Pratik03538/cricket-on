@@ -271,7 +271,11 @@ def normalize_event(message, previous):
         over_text = previous_over if previous_whole == whole else f"{whole}.0"
     elif over_text is None and innings_over not in (None, ""):
         whole = _num(innings_over, 0) or 0
-        over_text = f"{whole}.0"
+        try:
+            previous_whole = int(previous_over.split(".", 1)[0])
+        except (ValueError, AttributeError):
+            previous_whole = -1
+        over_text = previous_over if previous_whole == whole else f"{whole}.0"
     elif over_text is None:
         over_text = previous_over
 
@@ -526,10 +530,17 @@ async def stream_match(fixture, completed_ids):
                     if not isinstance(message,dict): continue
                     state = normalize_event(message,state)
                     prediction = predictor.predict(state)
-                    await hub.set_provider(
-                        "STREAMING",
-                        f"Live score event received from Intelligent Cricket for match {mid}."
-                    )
+                    if state.get("feed_connected"):
+                        await hub.set_provider(
+                            "STREAMING",
+                            f"Score data received from Intelligent Cricket for match {mid}; "
+                            f"{state.get('score_update_count', 0)} distinct score updates observed."
+                        )
+                    else:
+                        await hub.set_provider(
+                            "STREAM_CONNECTED",
+                            f"WebSocket connected for match {mid}; waiting for the first score payload."
+                        )
                     state["prediction"] = prediction
                     state["win_a"] = prediction.get("win_a") if prediction and prediction.get("available") else None
                     state["win_b"] = prediction.get("win_b") if prediction and prediction.get("available") else None
