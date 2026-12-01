@@ -39,6 +39,36 @@ class LiveFeedTests(unittest.TestCase):
             row["scoreboard_url"],
         )
 
+    def test_innings_scores_are_mapped_to_batting_team_not_fixture_order(self):
+        fixture = normalize_fixture({
+            "match_id": "score-map",
+            "match_name": "QUANTUM: RR (V) v KKR (V), Turbo Classic 2026 Match 10",
+        })
+        event = {
+            "event": {
+                "scoreline": "KKR (V) are 2 for 0, from 0.2 overs",
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "KKR (V)"},
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "2"},
+                    {"name": "Current Innings Wickets", "value": "0"},
+                    {"name": "Current Innings Overs", "value": "0.2"},
+                    {"name": "runs.1", "value": "2"},
+                    {"name": "wkts.1", "value": "0"},
+                    {"name": "overs.1", "value": "0.2"},
+                    {"name": "batting.1", "value": "KKR (V)"},
+                ],
+            }
+        }
+        row = normalize_event(event, fixture)
+        self.assertIsNone(row["team_scores"]["team1"])
+        self.assertEqual(
+            {"runs": 2, "wickets": 0, "overs": "0.2"},
+            row["team_scores"]["team2"],
+        )
+        self.assertEqual("0.2", row["over"])
+        self.assertEqual(1, row["event_count"])
+
     def test_observed_nested_websocket_shape(self):
         fixture = normalize_fixture({
             "match_id": "sample",
