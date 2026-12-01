@@ -1,5 +1,6 @@
 from __future__ import annotations
 import asyncio, json, os, re, time
+from difflib import SequenceMatcher
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -133,7 +134,9 @@ def normalize_fixture(raw):
     fmt = detect_format(raw, title)
     safe_id = quote(mid, safe="")
     return {"id":mid, "title":title, "team1":team1, "team2":team2,
-            "team_a":team1, "team_b":team2, "venue":venue, "competition":competition,
+            "team_a":team1, "team_b":team2,
+            "fixture_team1":team1, "fixture_team2":team2,
+            "venue":venue, "competition":competition,
             "scoreboard_url":f"https://www.intelligentcricket.com/games/scoreboard-demo?id={safe_id}&page=1",
             "widget_url":f"https://widget.decimalcricket.net/?id={safe_id}",
             "format_overs":fmt, "overs":fmt, "format_label":f"{fmt} OVER" if fmt else "FORMAT TBD",
@@ -190,6 +193,63 @@ def _ball_chip(item):
 
 def _team_key(value):
     return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
+
+_TEAM_NOISE = {"the", "v", "virtual", "legends", "women", "woman", "men", "mens", "womens", "team", "xi"}
+_TEAM_TOKEN_ALIASES = {
+    "aus": "australia",
+    "eng": "england",
+    "wi": "westindies",
+    "windies": "westindies",
+    "sa": "southafrica",
+    "nz": "newzealand",
+    "sl": "srilanka",
+    "mi": "mumbai",
+    "csk": "chennai",
+    "rcb": "bangalore",
+    "kkr": "kolkata",
+    "srh": "hyderabad",
+    "rr": "rajasthan",
+    "dc": "delhi",
+    "pbks": "punjab",
+    "kxip": "punjab",
+    "gt": "gujarat",
+    "lsg": "lucknow",
+}
+
+def _team_tokens(value):
+    tokens = re.findall(r"[a-z0-9]+", str(value or "").casefold())
+    return [_TEAM_TOKEN_ALIASES.get(token, token) for token in tokens if token not in _TEAM_NOISE]
+
+def _team_match_score(left, right):
+    left_key, right_key = _team_key(left), _team_key(right)
+    if not left_key or not right_key:
+        return 0.0
+    if left_key == right_key:
+        return 1.0
+    left_tokens, right_tokens = _team_tokens(left), _team_tokens(right)
+    if not left_tokens or not right_tokens:
+        return 0.0
+    if len(left_tokens) == 1 and len(left_tokens[0]) <= 5:
+        if left_tokens[0] == "".join(token[0] for token in right_tokens):
+            return 1.0
+    if len(right_tokens) == 1 and len(right_tokens[0]) <= 5:
+        if right_tokens[0] == "".join(token[0] for token in left_tokens):
+            return 1.0
+    overlap = len(set(left_tokens) & set(right_tokens))
+    if overlap:
+        return overlap / max(1, min(len(set(left_tokens)), len(set(right_tokens))))
+    return SequenceMatcher(None, left_key, right_key).ratio()
+
+def _team_slot(name, match):
+    team1_names = (match.get("team1"), match.get("fixture_team1"), match.get("team_a"))
+    team2_names = (match.get("team2"), match.get("fixture_team2"), match.get("team_b"))
+    score1 = max((_team_match_score(name, candidate) for candidate in team1_names), default=0.0)
+    score2 = max((_team_match_score(name, candidate) for candidate in team2_names), default=0.0)
+    if score1 >= 0.55 and score1 > score2 + 0.05:
+        return "team1"
+    if score2 >= 0.55 and score2 > score1 + 0.05:
+        return "team2"
+    return None
 
 def normalize_event(message, previous):
     event = message.get("event") if isinstance(message.get("event"), dict) else message
@@ -301,33 +361,43 @@ def normalize_event(message, previous):
     if r2 is not None:
         out["score2"] = {"runs": r2, "wickets": w2 or 0, "overs": str(o2 or "")}
 
-    # Per-innings scores are ordered by batting innings, not by team position
-    # in the fixture title. Retain team names from earlier messages if a later
-    # heartbeat omits the batting labels.
-    score_by_name = {}
+    # Scoreboard innings are numbered by batting order. Resolve team aliases
+    # (e.g. AUS/Australia, WI/West Indies, RCB/Royal Challengers) to fixture sides.
+    score_by_slot = {}
     for idx, score_row in ((1, out.get("score1")), (2, out.get("score2"))):
         batting_name = str(pairs.get(f"batting.{idx}") or "").strip()
         if not batting_name and idx == 1:
             batting_name = first
         if not batting_name and idx == 2 and first:
-            team1_key = _team_key(out.get("team1"))
-            first_key = _team_key(first)
-            batting_name = out.get("team2") if first_key == team1_key else out.get("team1")
-        if batting_name and isinstance(score_row, dict):
-            score_by_name[_team_key(batting_name)] = dict(score_row)
+            first_slot = _team_slot(first, out)
+            if first_slot:
+                batting_name = out.get("team_b") if first_slot == "team1" else out.get("team_a")
+        slot = _team_slot(batting_name, out) if batting_name else None
+        if slot and isinstance(score_row, dict):
+            score_by_slot[slot] = dict(score_row)
 
-    if current_team:
-        score_by_name[_team_key(current_team)] = {
+    current_slot = _team_slot(current_team, out) if current_team else None
+    if current_slot:
+        score_by_slot[current_slot] = {
             "runs": runs,
             "wickets": wickets,
             "overs": over_text,
         }
+    elif first:
+        first_slot = _team_slot(first, out)
+        if first_slot:
+            inferred_slot = first_slot if innings == 1 else ("team2" if first_slot == "team1" else "team1")
+            current_slot = inferred_slot
+            score_by_slot[inferred_slot] = {
+                "runs": runs,
+                "wickets": wickets,
+                "overs": over_text,
+            }
 
-    team1_key = _team_key(out.get("team1"))
-    team2_key = _team_key(out.get("team2"))
+    out["current_batting_slot"] = current_slot
     out["team_scores"] = {
-        "team1": score_by_name.get(team1_key),
-        "team2": score_by_name.get(team2_key),
+        "team1": score_by_slot.get("team1"),
+        "team2": score_by_slot.get("team2"),
     }
 
     target = r1 + 1 if r1 is not None and innings == 2 else out.get("target")
@@ -466,7 +536,7 @@ class MatchHub:
                 else:
                     # Quantum fixture discovery is metadata-only; preserve WebSocket scores.
                     merged = {**fresh, **previous}
-                    for field in ("title","team1","team2","team_a","team_b","venue","competition",
+                    for field in ("title","team1","team2","team_a","team_b","fixture_team1","fixture_team2","venue","competition",
                                   "scoreboard_url","widget_url","format_overs","overs","format_label","started_at","status"):
                         if fresh.get(field) not in (None,""):
                             merged[field] = fresh[field]
