@@ -242,6 +242,29 @@ def normalize_event(message, previous):
     o1, o2 = pairs.get("overs.1"), pairs.get("overs.2")
     if r1 is not None: out["score1"] = {"runs":r1,"wickets":w1 or 0,"overs":str(o1 or "")}
     if r2 is not None: out["score2"] = {"runs":r2,"wickets":w2 or 0,"overs":str(o2 or "")}
+
+    # Scoreboard score1/score2 follows batting order, not necessarily the
+    # home/away or fixture-title order. Map innings scores back to team names.
+    score_by_name = {}
+    for idx, score_row in ((1, out.get("score1")), (2, out.get("score2"))):
+        batting_name = str(pairs.get(f"batting.{idx}") or "").strip()
+        if batting_name and isinstance(score_row, dict):
+            score_by_name[batting_name.casefold()] = dict(score_row)
+    if current:
+        score_by_name[current.casefold()] = {
+            "runs": runs, "wickets": wickets, "overs": over_text
+        }
+    # Legacy fallback when a feed message omits batting-team labels.
+    if not score_by_name:
+        if out.get("score1"):
+            score_by_name[str(out.get("team1") or "").casefold()] = dict(out["score1"])
+        if out.get("score2"):
+            score_by_name[str(out.get("team2") or "").casefold()] = dict(out["score2"])
+    out["team_scores"] = {
+        "team1": score_by_name.get(str(out.get("team1") or "").casefold()),
+        "team2": score_by_name.get(str(out.get("team2") or "").casefold()),
+    }
+    out["event_count"] = int(out.get("event_count") or 0) + 1
     out["target"] = r1 + 1 if r1 is not None and innings == 2 else None
     if out["target"] is not None and out.get("format_overs"):
         try:
