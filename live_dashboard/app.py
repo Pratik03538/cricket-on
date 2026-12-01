@@ -13,6 +13,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from predictor import MultiFormatPredictor
+from cricapi_provider import fetch_current_matches
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
@@ -30,21 +31,37 @@ MAX_STREAMS = max(1, min(100, int(os.getenv("IC_MAX_WEBSOCKET_CONNECTIONS", "20"
 MAX_FIXTURE_AGE_HOURS = max(1.0, min(24.0, float(os.getenv("IC_MAX_FIXTURE_AGE_HOURS", "4"))))
 MAX_PAGES = max(1, min(50, int(os.getenv("IC_MAX_PAGES", "50"))))
 MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib")))
+DATA_PROVIDER = os.getenv("DATA_PROVIDER", "cricapi").strip().lower()
+CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
+# The published free live-score quota is 100 requests/day. 15-minute polling
+# stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
+CRICAPI_REFRESH_SECONDS = max(900, int(os.getenv("CRICAPI_REFRESH_SECONDS", "900")))
 def provider_configuration_blockers():
-    """Return safe, non-secret reasons why the real provider connector cannot start."""
+    """Return safe, non-secret reasons why the selected provider cannot start."""
     blockers = []
     if DEMO_MODE:
         blockers.append("DEMO_MODE is enabled; set DEMO_MODE=0")
-    if not WRITTEN_PERMISSION:
-        blockers.append("IC_WRITTEN_PERMISSION is not YES")
-    if not PERMISSION_REFERENCE:
-        blockers.append("IC_PERMISSION_REFERENCE is empty")
-    if not FIXTURE_URL.startswith("https://"):
-        blockers.append("IC_FIXTURE_LIST_URL must be an approved HTTPS endpoint")
-    if not WS_TEMPLATE.startswith("wss://") or "{match_id}" not in WS_TEMPLATE:
-        blockers.append("IC_WS_URL_TEMPLATE must be an approved WSS URL containing {match_id}")
-    if not ORIGIN.startswith("https://"):
-        blockers.append("IC_ORIGIN must be the approved HTTPS origin")
+        return blockers
+
+    if DATA_PROVIDER == "cricapi":
+        # CricketData documents keyless access to most endpoints with a longer
+        # freshness delay; CRICAPI_API_KEY is optional, never hard-coded.
+        return blockers
+
+    if DATA_PROVIDER in {"intelligentcricket", "quantum"}:
+        if not WRITTEN_PERMISSION:
+            blockers.append("IC_WRITTEN_PERMISSION is not YES")
+        if not PERMISSION_REFERENCE:
+            blockers.append("IC_PERMISSION_REFERENCE is empty")
+        if not FIXTURE_URL.startswith("https://"):
+            blockers.append("IC_FIXTURE_LIST_URL must be an approved HTTPS endpoint")
+        if not WS_TEMPLATE.startswith("wss://") or "{match_id}" not in WS_TEMPLATE:
+            blockers.append("IC_WS_URL_TEMPLATE must be an approved WSS URL containing {match_id}")
+        if not ORIGIN.startswith("https://"):
+            blockers.append("IC_ORIGIN must be the approved HTTPS origin")
+        return blockers
+
+    blockers.append("DATA_PROVIDER must be cricapi or intelligentcricket")
     return blockers
 
 PROVIDER_BLOCKERS = tuple(provider_configuration_blockers())
@@ -268,17 +285,24 @@ class MatchHub:
         self.provider_status=status; self.provider_note=note
         await self.broadcast()
 
-    async def replace_fixtures(self,fixtures):
+    async def replace_fixtures(self, fixtures, update_dynamic=False):
         current = {}
         async with self.lock:
             for fresh in fixtures:
                 mid = str(fresh.get("id") or "")
-                if not mid: continue
-                previous = self.matches.get(mid,{})
-                merged = {**fresh,**previous}
-                for field in ("title","team1","team2","team_a","team_b","venue","competition",
-                              "format_overs","overs","format_label","started_at","status"):
-                    if fresh.get(field) not in (None,""): merged[field] = fresh[field]
+                if not mid:
+                    continue
+                previous = self.matches.get(mid, {})
+                if update_dynamic:
+                    # Polling APIs return refreshed scores; new state must win.
+                    merged = {**previous, **fresh}
+                else:
+                    # Quantum fixture discovery is metadata-only; preserve WebSocket scores.
+                    merged = {**fresh, **previous}
+                    for field in ("title","team1","team2","team_a","team_b","venue","competition",
+                                  "format_overs","overs","format_label","started_at","status"):
+                        if fresh.get(field) not in (None,""):
+                            merged[field] = fresh[field]
                 current[mid] = merged
             self.matches = current
             self.last_sync = time.time()
@@ -376,6 +400,54 @@ async def provider_loop():
             try: await asyncio.wait_for(hub.stop.wait(),timeout=FIXTURE_REFRESH_SECONDS)
             except asyncio.TimeoutError: pass
 
+async def cricapi_provider_loop():
+    """Poll the public CricAPI currentMatches endpoint within its free quota."""
+    async with httpx.AsyncClient(timeout=25) as client:
+        while not hub.stop.is_set():
+            try:
+                matches, info = await fetch_current_matches(client, CRICAPI_API_KEY)
+                await hub.replace_fixtures(matches, update_dynamic=True)
+                scored = sum(1 for match in matches if match.get("feed_connected"))
+                hits_today = info.get("hitsToday")
+                hits_limit = info.get("hitsLimit")
+                usage = f" API usage: {hits_today}/{hits_limit} daily calls." if hits_today is not None and hits_limit is not None else ""
+                if matches:
+                    note = (
+                        f"CricAPI returned {len(matches)} current real-world matches; "
+                        f"{scored} include score rows. Poll interval: {CRICAPI_REFRESH_SECONDS // 60} minutes. "
+                        "This provider does not supply Intelligent Cricket QUANTUM virtual fixtures "
+                        "or delivery-by-delivery events." + usage
+                    )
+                    await hub.set_provider("POLLING", note)
+                else:
+                    await hub.set_provider(
+                        "NO_LIVE_FIXTURES",
+                        "CricAPI request succeeded, but its currentMatches endpoint returned no matches." + usage
+                    )
+            except asyncio.CancelledError:
+                raise
+            except httpx.HTTPStatusError as exc:
+                code = exc.response.status_code
+                if code in (401, 403):
+                    await hub.set_provider(
+                        "AUTH_REQUIRED",
+                        f"CricAPI returned HTTP {code}. Try its public keyless access or add your own CRICAPI_API_KEY to live_dashboard/.env."
+                    )
+                elif code == 429:
+                    await hub.set_provider("RATE_LIMITED", "CricAPI rate limit reached. Polling is paused until the next configured interval.")
+                else:
+                    await hub.set_provider("ERROR", f"CricAPI request failed with HTTP {code}.")
+            except Exception as exc:
+                # Do not expose request URLs or query parameters: they may contain an API key.
+                await hub.set_provider("ERROR", f"CricAPI connection failed: {type(exc).__name__}. Check network access and provider availability.")
+            try:
+                await asyncio.wait_for(hub.stop.wait(), timeout=CRICAPI_REFRESH_SECONDS)
+            except asyncio.TimeoutError:
+                pass
+
+
+
+
 @asynccontextmanager
 async def lifespan(app):
     task = None
@@ -384,8 +456,15 @@ async def lifespan(app):
             for row in preview_matches(): hub.matches[row["id"]] = row
         await hub.set_provider("PREVIEW","Synthetic preview cards only. No real feed is connected.")
     elif PROVIDER_ENABLED:
-        await hub.set_provider("CONNECTING","Permission gate passed; starting the configured provider feed.")
-        task = asyncio.create_task(provider_loop(),name="approved-live-cricket-provider")
+        if DATA_PROVIDER == "cricapi":
+            await hub.set_provider(
+                "CONNECTING",
+                "Starting CricAPI public current-match feed. Keyless mode may be delayed; polling is quota-limited."
+            )
+            task = asyncio.create_task(cricapi_provider_loop(), name="cricapi-live-provider")
+        else:
+            await hub.set_provider("CONNECTING","Permission gate passed; starting the configured Intelligent Cricket provider feed.")
+            task = asyncio.create_task(provider_loop(),name="approved-live-cricket-provider")
     else:
         await hub.set_provider(
             "DISCONNECTED",
@@ -409,10 +488,13 @@ async def index():
 async def health():
     return {"ok":True,"mode":"PREVIEW" if DEMO_MODE else ("LIVE CONNECTOR READY" if PROVIDER_ENABLED else "LIVE DISABLED"),
             "demo_mode":DEMO_MODE,
+            "data_provider":DATA_PROVIDER,
             "provider_enabled":PROVIDER_ENABLED,
             "provider_blockers":list(PROVIDER_BLOCKERS),
             "provider_status":hub.provider_status,
             "provider_note":hub.provider_note,
+            "poll_interval_seconds":CRICAPI_REFRESH_SECONDS if DATA_PROVIDER == "cricapi" else FIXTURE_REFRESH_SECONDS,
+            "cricapi_key_configured":bool(CRICAPI_API_KEY),
             "model_loaded":predictor.loaded,"model_path_exists":MODEL_PATH.exists(),
             "matches":len((await hub.snapshot())["matches"])}
 
