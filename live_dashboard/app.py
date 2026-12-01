@@ -187,122 +187,237 @@ def _ball_chip(item):
     else: label, kind = str(runs), "boundary" if runs >= 4 else "runs"
     return {"label":label, "kind":kind, "runs":runs, "result":result, "ball":ball, "timestamp":stamp}
 
+def _team_key(value):
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
+
 def normalize_event(message, previous):
     event = message.get("event") if isinstance(message.get("event"), dict) else message
-    if not isinstance(event, dict): return previous
+    if not isinstance(event, dict):
+        return previous
+
     pairs = _scoreboard_pairs(event.get("scoreboard"))
     out = dict(previous)
+
     home = str(pairs.get("home") or out.get("team1") or "").strip()
     away = str(pairs.get("away") or out.get("team2") or "").strip()
-    if home: out["team1"] = out["team_a"] = home
-    if away: out["team2"] = out["team_b"] = away
+    if home:
+        out["team1"] = out["team_a"] = home
+    if away:
+        out["team2"] = out["team_b"] = away
 
     innings = _num(pairs.get("current innings"), _num(out.get("innings"), 1)) or 1
-    innings = max(1, min(2, innings)); out["innings"] = str(innings)
-    current = str(pairs.get("current batting team") or pairs.get(f"batting.{innings}") or "").strip()
-    if current: out["current_batting_team"] = current
-    first = str(pairs.get("batting.1") or "").strip()
-    if not first and innings == 1: first = current
-    if first: out["first_batting_team"] = first
+    innings = max(1, min(2, innings))
+    out["innings"] = str(innings)
 
-    scoreline = str(event.get("scoreline") or "")
-    runs = _num(pairs.get("current innings runs"))
-    wickets = _num(pairs.get("current innings wickets"))
-    sm = re.search(r"are\s+(\d+)\s+for\s+(\d+)", scoreline, re.I)
-    if runs is None and sm: runs = int(sm.group(1))
-    if wickets is None and sm: wickets = int(sm.group(2))
+    current = str(
+        pairs.get("current batting team")
+        or pairs.get(f"batting.{innings}")
+        or ""
+    ).strip()
+    if current:
+        out["current_batting_team"] = current
+    current_team = str(current or out.get("current_batting_team") or "").strip()
+
+    first = str(pairs.get("batting.1") or out.get("first_batting_team") or "").strip()
+    if not first and innings == 1:
+        first = current_team
+    if first:
+        out["first_batting_team"] = first
+
+    scoreline = str(event.get("scoreline") or "").strip()
+    scoreline_match = re.search(r"are\\s+(\\d+)\\s+for\\s+(\\d+)", scoreline, re.I)
+    if not scoreline_match:
+        scoreline_match = re.search(r"(\\d+)\\s*/\\s*(\\d+)", scoreline)
+
+    runs_value = pairs.get("current innings runs")
+    wickets_value = pairs.get("current innings wickets")
+    runs = _num(runs_value)
+    wickets = _num(wickets_value)
+    if runs is None and scoreline_match:
+        runs = int(scoreline_match.group(1))
+    if wickets is None and scoreline_match:
+        wickets = int(scoreline_match.group(2))
+    runs = runs if runs is not None else int(out.get("runs") or 0)
+    wickets = wickets if wickets is not None else int(out.get("wickets") or 0)
+
     raw_over = pairs.get("current innings overs")
     raw_part = pairs.get("current innings part overs")
     innings_over = pairs.get(f"overs.{innings}")
-    om = re.search(r"from\s+(\d+\.\d+)\s+overs?", scoreline, re.I)
-    if om:
-        over_text = om.group(1)
-    else:
-        candidate_over = raw_over if raw_over not in (None, "") else innings_over
-        candidate_text = str(candidate_over).strip() if candidate_over is not None else ""
-        decimal_over = re.search(r"\b(\d+\.\d+)\b", candidate_text)
-        if decimal_over:
-            over_text = decimal_over.group(1)
-        elif candidate_over is not None:
-            whole = _num(candidate_over, 0) or 0
-            part = _num(raw_part, 0) or 0
-            over_text = f"{whole}.{part}"
-        else:
-            over_text = "0.0"
-    runs = runs if runs is not None else int(out.get("runs") or 0)
-    wickets = wickets if wickets is not None else int(out.get("wickets") or 0)
-    out.update({"runs":runs,"wickets":wickets,"score":f"{runs}/{wickets}","over":over_text,"overs_text":over_text})
+    over_match = re.search(r"from\\s+(\\d+(?:\\.\\d+)?)\\s+overs?", scoreline, re.I)
+    over_text = over_match.group(1) if over_match else None
+
+    # Prefer a complete decimal-over value (e.g. 0.2) before composing
+    # integer overs + part overs. Some feed messages omit the part-overs field.
+    if over_text is None:
+        for candidate in (raw_over, innings_over):
+            candidate_text = str(candidate).strip() if candidate not in (None, "") else ""
+            decimal_match = re.search(r"\\b(\\d+\\.\\d+)\\b", candidate_text)
+            if decimal_match:
+                over_text = decimal_match.group(1)
+                break
+
+    previous_over = str(out.get("over") or "0.0")
+    if over_text is None and raw_over not in (None, "") and raw_part not in (None, ""):
+        whole = _num(raw_over, 0) or 0
+        part = _num(raw_part, 0) or 0
+        over_text = f"{whole}.{part}"
+    elif over_text is None and raw_over not in (None, ""):
+        whole = _num(raw_over, 0) or 0
+        try:
+            previous_whole = int(previous_over.split(".", 1)[0])
+        except (ValueError, AttributeError):
+            previous_whole = -1
+        # A heartbeat that only repeats the integer overs must not reset 0.4 to 0.0.
+        over_text = previous_over if previous_whole == whole else f"{whole}.0"
+    elif over_text is None and innings_over not in (None, ""):
+        whole = _num(innings_over, 0) or 0
+        over_text = f"{whole}.0"
+    elif over_text is None:
+        over_text = previous_over
+
+    out.update({
+        "runs": runs,
+        "wickets": wickets,
+        "score": f"{runs}/{wickets}",
+        "over": over_text,
+        "overs_text": over_text,
+    })
 
     maximum = _num(pairs.get("max overs"))
-    if maximum in (1,5,20):
+    if maximum in (1, 5, 20):
         out["format_overs"] = out["overs"] = maximum
         out["format_label"] = f"{maximum} OVER"
+
     r1, r2 = _num(pairs.get("runs.1")), _num(pairs.get("runs.2"))
     w1, w2 = _num(pairs.get("wkts.1")), _num(pairs.get("wkts.2"))
     o1, o2 = pairs.get("overs.1"), pairs.get("overs.2")
-    if r1 is not None: out["score1"] = {"runs":r1,"wickets":w1 or 0,"overs":str(o1 or "")}
-    if r2 is not None: out["score2"] = {"runs":r2,"wickets":w2 or 0,"overs":str(o2 or "")}
+    if r1 is not None:
+        out["score1"] = {"runs": r1, "wickets": w1 or 0, "overs": str(o1 or "")}
+    if r2 is not None:
+        out["score2"] = {"runs": r2, "wickets": w2 or 0, "overs": str(o2 or "")}
 
-    # Scoreboard score1/score2 follows batting order, not necessarily the
-    # home/away or fixture-title order. Map innings scores back to team names.
+    # Per-innings scores are ordered by batting innings, not by team position
+    # in the fixture title. Retain team names from earlier messages if a later
+    # heartbeat omits the batting labels.
     score_by_name = {}
     for idx, score_row in ((1, out.get("score1")), (2, out.get("score2"))):
         batting_name = str(pairs.get(f"batting.{idx}") or "").strip()
+        if not batting_name and idx == 1:
+            batting_name = first
+        if not batting_name and idx == 2 and first:
+            team1_key = _team_key(out.get("team1"))
+            first_key = _team_key(first)
+            batting_name = out.get("team2") if first_key == team1_key else out.get("team1")
         if batting_name and isinstance(score_row, dict):
-            score_by_name[batting_name.casefold()] = dict(score_row)
-    if current:
-        score_by_name[current.casefold()] = {
-            "runs": runs, "wickets": wickets, "overs": over_text
+            score_by_name[_team_key(batting_name)] = dict(score_row)
+
+    if current_team:
+        score_by_name[_team_key(current_team)] = {
+            "runs": runs,
+            "wickets": wickets,
+            "overs": over_text,
         }
-    # Legacy fallback when a feed message omits batting-team labels.
-    if not score_by_name:
-        if out.get("score1"):
-            score_by_name[str(out.get("team1") or "").casefold()] = dict(out["score1"])
-        if out.get("score2"):
-            score_by_name[str(out.get("team2") or "").casefold()] = dict(out["score2"])
+
+    team1_key = _team_key(out.get("team1"))
+    team2_key = _team_key(out.get("team2"))
     out["team_scores"] = {
-        "team1": score_by_name.get(str(out.get("team1") or "").casefold()),
-        "team2": score_by_name.get(str(out.get("team2") or "").casefold()),
+        "team1": score_by_name.get(team1_key),
+        "team2": score_by_name.get(team2_key),
     }
-    out["event_count"] = int(out.get("event_count") or 0) + 1
-    out["target"] = r1 + 1 if r1 is not None and innings == 2 else None
-    if out["target"] is not None and out.get("format_overs"):
+
+    target = r1 + 1 if r1 is not None and innings == 2 else out.get("target")
+    out["target"] = target
+    if target is not None and out.get("format_overs"):
         try:
             completed, balls = (int(x) for x in over_text.split(".", 1))
-            remaining = max(0, out["format_overs"]*6 - (completed*6+balls))
-            need = max(0, out["target"]-runs)
-            out["required_run_rate"] = round(need / max(remaining/6, 1/6), 2) if remaining else None
+            remaining = max(0, out["format_overs"] * 6 - (completed * 6 + balls))
+            need = max(0, target - runs)
+            out["required_run_rate"] = round(need / max(remaining / 6, 1 / 6), 2) if remaining else None
         except (ValueError, TypeError):
             out["required_run_rate"] = None
 
     description = str(event.get("event_description") or "").strip()
     winner = str(pairs.get("winner") or "").strip()
     if not winner:
-        wm = re.search(r"Match Complete\s*[-:]\s*(.+?)\s+won\s+", description, re.I)
-        if wm: winner = wm.group(1).strip()
-    if winner: out["winner"] = winner
-    if description: out["status"] = description
+        winner_match = re.search(r"Match Complete\\s*[-:]\\s*(.+?)\\s+won\\s+", description, re.I)
+        if winner_match:
+            winner = winner_match.group(1).strip()
+    if winner:
+        out["winner"] = winner
+    if description:
+        out["status"] = description
 
     history = list(out.get("last_balls") or [])
-    seen = {x.get("timestamp") or f"{x.get('ball')}|{x.get('result')}|{x.get('runs')}" for x in history}
+    seen = {
+        item.get("timestamp") or f"{item.get('ball')}|{item.get('result')}|{item.get('runs')}"
+        for item in history
+    }
     score_events = event.get("score")
+    new_chips = []
     if isinstance(score_events, list):
         for item in score_events:
-            if not isinstance(item, dict): continue
+            if not isinstance(item, dict):
+                continue
             chip = _ball_chip(item)
-            if not chip: continue
+            if not chip:
+                continue
             key = chip.get("timestamp") or f"{chip.get('ball')}|{chip.get('result')}|{chip.get('runs')}"
             if key not in seen:
-                history.append(chip); seen.add(key)
-    history.sort(key=lambda x:x.get("timestamp") or "")
+                history.append(chip)
+                new_chips.append(chip)
+                seen.add(key)
+    history.sort(key=lambda item: item.get("timestamp") or "")
     out["last_balls"] = history[-8:]
     out["last_ball"] = out["last_balls"][-1]["label"] if out["last_balls"] else "—"
-    event_time = time.time()
-    out["feed_connected"] = True
+
+    # Count every socket message separately from genuine score changes. Heartbeat
+    # or metadata messages must not refresh the displayed live-score timestamp.
+    now = time.time()
+    out["event_count"] = int(out.get("event_count") or 0) + 1
+    score_fields_present = any(
+        pairs.get(key) not in (None, "")
+        for key in (
+            "current innings runs",
+            "current innings wickets",
+            "current innings overs",
+            "current innings part overs",
+            "runs.1",
+            "wkts.1",
+            "overs.1",
+            "runs.2",
+            "wkts.2",
+            "overs.2",
+            "current batting team",
+            f"batting.{innings}",
+        )
+    )
+    score_data_present = bool(scoreline_match or score_fields_present or new_chips)
+    score_signature = (
+        innings,
+        runs,
+        wickets,
+        over_text,
+        current_team,
+        r1,
+        w1,
+        str(o1 or ""),
+        r2,
+        w2,
+        str(o2 or ""),
+        tuple((chip.get("timestamp"), chip.get("ball"), chip.get("result"), chip.get("runs")) for chip in history[-8:]),
+    )
+    if score_data_present:
+        if score_signature != out.get("_score_signature"):
+            out["score_update_count"] = int(out.get("score_update_count") or 0) + 1
+            out["last_score_update_at"] = now
+            out["last_event_at"] = now
+        out["_score_signature"] = score_signature
+        out["feed_connected"] = True
+
     out["stream_connected"] = True
-    out["last_event_at"] = event_time
-    out["source"] = "LIVE FEED"
-    out["updated_at"] = event_time
+    out["last_message_at"] = now
+    out["source"] = "LIVE FEED" if out.get("feed_connected") else "WEBSOCKET"
+    out["updated_at"] = now
     return out
 
 class MatchHub:
