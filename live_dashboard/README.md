@@ -68,15 +68,17 @@ python run.py
 
 Open http://127.0.0.1:8765. The default configuration is DEMO_MODE=0, DATA_PROVIDER=intelligentcricket and IC_OWNER_MODE=YES, so the owner-mode Quantum connector starts automatically. Set DEMO_MODE=1 only to inspect synthetic preview cards; they are not real matches.
 
-## Local XGBoost models
+## Local multi-format winner models
 
-The model bundle contains 6 XGBoost estimators: 1/5/20 overs × first innings/chase. Public Git does not contain the weights. Download the companion model ZIP from this conversation and extract it inside live_dashboard so this file exists:
+The local model bundle contains six independently selected tree-based estimators: 1/5/20 overs × first innings/chase. Each slot selects XGBoost or ExtraTrees using match-weighted chronological holdout Brier score. Public Git does not contain the model weights or historical match databases.
+
+Install the companion model ZIP so this file exists:
 
 live_dashboard/models/multiformat_models.joblib
 
-Every new provider event updates the match state and selects the matching format/innings model. The model estimates the winner probability, not the next ball. Unknown format, missing first-batting-team mapping or absent model weights results in no prediction rather than a made-up percentage.
+The v2 training report is in [docs/model-training-v2-report.md](../docs/model-training-v2-report.md). It records the 6,879-match source dataset, 6,861 retained matches, validation methodology and per-format results. First-innings estimates are materially weaker than chase estimates; 20-over holdout size is small. Results are retrospective experiments on virtual QUANTUM matches, not prospective validation for real IPL/WPL cricket.
 
-The model was trained on derived virtual QUANTUM matches. Its chronological holdout metrics are retrospective experiments, not a prospective validation of future live fixtures or real IPL/WPL results.
+Every new provider event updates the match state and selects the matching format/innings model. The model estimates winner probability, not the next ball. Unknown format, missing first-batting-team mapping or absent model weights results in no prediction rather than a made-up percentage.
 
 ## Alternative: ordinary real-world cricket through CricAPI
 
