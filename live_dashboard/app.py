@@ -35,6 +35,7 @@ MAX_FIXTURE_AGE_HOURS = max(1.0, min(24.0, float(os.getenv("IC_MAX_FIXTURE_AGE_H
 MAX_PAGES = max(1, min(50, int(os.getenv("IC_MAX_PAGES", "50"))))
 MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib")))
 DATA_PROVIDER = os.getenv("DATA_PROVIDER", "intelligentcricket").strip().lower()
+BUILD_VERSION = "2026-12-01-score-stream-fix3"
 CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
 # The published free live-score quota is 100 requests/day. 15-minute polling
 # stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
@@ -703,6 +704,7 @@ async def health():
             "provider_note":hub.provider_note,
             "poll_interval_seconds":CRICAPI_REFRESH_SECONDS if DATA_PROVIDER == "cricapi" else FIXTURE_REFRESH_SECONDS,
             "cricapi_key_configured":bool(CRICAPI_API_KEY),
+            "build_version":BUILD_VERSION,
             "model_loaded":predictor.loaded,"model_path_exists":MODEL_PATH.exists(),
             "matches":len((await hub.snapshot())["matches"])}
 
