@@ -26,6 +26,27 @@ function teamOvers(m,side){
  if(m.team_scores&&Object.prototype.hasOwnProperty.call(m.team_scores,side))return "";
  return "";
 }
+
+function scorecardTable(title,rows){
+ if(!Array.isArray(rows)||!rows.length)return "";
+ const records=rows.filter(r=>r&&typeof r==="object"&&!Array.isArray(r));
+ if(!records.length)return "";
+ const keys=[...new Set(records.flatMap(r=>Object.keys(r)))].filter(k=>records.some(r=>r[k]===null||["string","number","boolean"].includes(typeof r[k]))).slice(0,10);
+ if(!keys.length)return "";
+ return '<div class="live-score-table"><div class="live-score-table-title">'+esc(title)+'</div><div class="live-score-table-scroll"><table><thead><tr>'+keys.map(k=>'<th>'+esc(k.replace(/_/g," "))+'</th>').join("")+'</tr></thead><tbody>'+records.map(r=>'<tr>'+keys.map(k=>'<td>'+esc(r[k]===null||r[k]===undefined?"—":r[k])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></div>';
+}
+function scorecardHtml(sc){
+ if(!sc||typeof sc!=="object")return "";
+ const blocks=[1,2].map(n=>{
+  const inn=sc["inns"+n];
+  if(!inn||typeof inn!=="object")return "";
+  const team=(sc.innings_teams&&sc.innings_teams[String(n)])||("INNINGS "+n);
+  const extras=inn.extras&&typeof inn.extras==="object"?Object.entries(inn.extras).map(([k,v])=>esc(k.toUpperCase())+" "+esc(v)).join(" · "):"";
+  return '<section class="live-innings"><div class="live-innings-heading"><b>'+esc(team)+'</b><strong>'+esc(inn.runs??"—")+'/'+esc(inn.wkts??"—")+'</strong></div>'+scorecardTable("BATTING",inn.batting)+scorecardTable("BOWLING",inn.bowling)+(extras?'<div class="live-extras">EXTRAS · '+extras+'</div>':"")+'</section>';
+ }).join("");
+ if(!blocks)return "";
+ return '<section class="live-scorecard"><div class="scorecard-heading">LIVE SCORECARD · WEBSOCKET DATA</div><div class="live-scorecard-meta">'+esc(sc.event_status||"LATEST SCORECARD RECEIVED")+'</div><div class="live-scorecard-grid">'+blocks+'</div></section>';
+}
 function card(m,i){
  const a=pct(m.win_a),b=pct(m.win_b),prob=a!==null&&b!==null;
  const stamp=m.updated_at?new Date(m.updated_at*1000).toLocaleTimeString():"";
@@ -33,7 +54,7 @@ function card(m,i){
  const pageUrl=esc(m.scoreboard_url||("https://www.intelligentcricket.com/games/scoreboard-demo?id="+encodeURIComponent(m.id||"")+"&page=1"));
  const lastEvent=Number(m.last_score_update_at||m.last_event_at||0);
  const feedText=m.feed_connected?"LIVE · "+Math.max(0,Math.floor(Date.now()/1000-lastEvent))+"s AGO":(m.stream_connected?"SOCKET CONNECTED · WAITING":"FIXTURE ONLY");
- return '<article class="card" style="animation-delay:'+Math.min(i,12)*35+'ms"><div class="cardHead"><span class="format">'+esc(m.format_label||(m.overs?m.overs+" OVER":"QUANTUM"))+'</span><span class="live feed-state" data-event-at="'+lastEvent+'" data-has-event="'+(m.feed_connected?"1":"0")+'" data-stream="'+(m.stream_connected?"1":"0")+'">'+feedText+'</span></div><div class="teams"><div class="team-side"><div class="team">'+esc(m.team_a)+'</div><div class="score">'+esc(teamScore(m,"team1"))+'</div><div class="over">'+esc(teamOvers(m,"team1"))+'</div></div><div class="vs">VS</div><div class="team-side"><div class="team">'+esc(m.team_b)+'</div><div class="score">'+esc(teamScore(m,"team2"))+'</div><div class="over">'+esc(teamOvers(m,"team2"))+'</div></div></div><div class="meta"><span>'+(m.current_batting_team?"BATTING "+esc(m.current_batting_team):esc(m.status||"MATCH IN PROGRESS"))+'</span><span>'+(m.target?"TARGET "+esc(m.target):esc(m.last_ball||"LAST BALL —"))+'</span></div><div class="probLabel"><span>WIN PROBABILITY</span><b>'+(prob?a.toFixed(1)+'% / '+b.toFixed(1)+'%':'MODEL NOT CONNECTED')+'</b></div><div class="bar"><div class="barA" style="width:'+(prob?a:50)+'%"></div><div class="barB" style="width:'+(prob?b:50)+'%"></div></div><div class="probFoot"><span>'+esc(m.team_a)+'</span><span>'+esc(m.team_b)+'</span></div><div class="last"><span class="ball">'+esc(m.source||"INTELLIGENT CRICKET")+'</span><span class="toast">'+stamp+(m.score_update_count?" · "+m.score_update_count+" SCORE UPDATES":"")+'</span></div><section class="scorecard"><div class="scorecard-heading">FULL LIVE SCORECARD · '+esc(m.team_a)+' VS '+esc(m.team_b)+'</div><div class="scoreboardFrame"><iframe title="Full scoreboard for '+esc(m.team_a)+' vs '+esc(m.team_b)+'" src="'+widgetUrl+'" loading="eager" scrolling="yes" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="scorecardLink" href="'+pageUrl+'" target="_blank" rel="noopener noreferrer">OPEN ORIGINAL SCORECARD ↗</a></section></article>';
+ return '<article class="card" style="animation-delay:'+Math.min(i,12)*35+'ms"><div class="cardHead"><span class="format">'+esc(m.format_label||(m.overs?m.overs+" OVER":"QUANTUM"))+'</span><span class="live feed-state" data-event-at="'+lastEvent+'" data-has-event="'+(m.feed_connected?"1":"0")+'" data-stream="'+(m.stream_connected?"1":"0")+'">'+feedText+'</span></div><div class="teams"><div class="team-side"><div class="team">'+esc(m.team_a)+'</div><div class="score">'+esc(teamScore(m,"team1"))+'</div><div class="over">'+esc(teamOvers(m,"team1"))+'</div></div><div class="vs">VS</div><div class="team-side"><div class="team">'+esc(m.team_b)+'</div><div class="score">'+esc(teamScore(m,"team2"))+'</div><div class="over">'+esc(teamOvers(m,"team2"))+'</div></div></div><div class="meta"><span>'+(m.current_batting_team?"BATTING "+esc(m.current_batting_team):esc(m.status||"MATCH IN PROGRESS"))+'</span><span>'+(m.target?"TARGET "+esc(m.target):esc(m.last_ball||"LAST BALL —"))+'</span></div><div class="probLabel"><span>WIN PROBABILITY</span><b>'+(prob?a.toFixed(1)+'% / '+b.toFixed(1)+'%':'MODEL NOT CONNECTED')+'</b></div><div class="bar"><div class="barA" style="width:'+(prob?a:50)+'%"></div><div class="barB" style="width:'+(prob?b:50)+'%"></div></div><div class="probFoot"><span>'+esc(m.team_a)+'</span><span>'+esc(m.team_b)+'</span></div><div class="last"><span class="ball">'+esc(m.source||"INTELLIGENT CRICKET")+'</span><span class="toast">'+stamp+(m.score_update_count?" · "+m.score_update_count+" SCORE UPDATES":"")+'</span></div>'+scorecardHtml(m.live_scorecard)+'<section class="scorecard"><div class="scorecard-heading">FULL LIVE SCORECARD · '+esc(m.team_a)+' VS '+esc(m.team_b)+'</div><div class="scoreboardFrame"><iframe title="Full scoreboard for '+esc(m.team_a)+' vs '+esc(m.team_b)+'" src="'+widgetUrl+'" loading="eager" scrolling="yes" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="scorecardLink" href="'+pageUrl+'" target="_blank" rel="noopener noreferrer">OPEN ORIGINAL SCORECARD ↗</a></section></article>';
 }
 function providerLabel(){const hasFeedEvent=all.some(m=>m.feed_connected===true);
  if(apiMode==="PREVIEW"||providerStatus==="PREVIEW")return "PREVIEW / SYNTHETIC DATA — NOT LIVE";
