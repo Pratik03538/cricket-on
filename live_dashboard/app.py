@@ -31,7 +31,7 @@ MAX_STREAMS = max(1, min(100, int(os.getenv("IC_MAX_WEBSOCKET_CONNECTIONS", "20"
 MAX_FIXTURE_AGE_HOURS = max(1.0, min(24.0, float(os.getenv("IC_MAX_FIXTURE_AGE_HOURS", "4"))))
 MAX_PAGES = max(1, min(50, int(os.getenv("IC_MAX_PAGES", "50"))))
 MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib")))
-DATA_PROVIDER = os.getenv("DATA_PROVIDER", "cricapi").strip().lower()
+DATA_PROVIDER = os.getenv("DATA_PROVIDER", "intelligentcricket").strip().lower()
 CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
 # The published free live-score quota is 100 requests/day. 15-minute polling
 # stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
@@ -349,12 +349,20 @@ async def stream_match(fixture, completed_ids):
             async with websockets.connect(url,origin=ORIGIN,ping_interval=20,ping_timeout=20,
                                           open_timeout=12,max_size=2*1024*1024) as socket:
                 delay = 1.5
+                await hub.set_provider(
+                    "STREAM_CONNECTED",
+                    f"Live WebSocket handshake succeeded for match {mid}; waiting for the first score event."
+                )
                 async for raw in socket:
                     try: message = json.loads(raw)
                     except (json.JSONDecodeError,TypeError): continue
                     if not isinstance(message,dict): continue
                     state = normalize_event(message,state)
                     prediction = predictor.predict(state)
+                    await hub.set_provider(
+                        "STREAMING",
+                        f"Live score event received from Intelligent Cricket for match {mid}."
+                    )
                     state["prediction"] = prediction
                     state["win_a"] = prediction.get("win_a") if prediction and prediction.get("available") else None
                     state["win_b"] = prediction.get("win_b") if prediction and prediction.get("available") else None
@@ -392,7 +400,18 @@ async def provider_loop():
                         tasks[mid] = asyncio.create_task(stream_match(fixture,completed_ids),name=f"feed-{mid}")
                 active = sum(not t.done() for t in tasks.values())
                 waiting = max(0,len(fixtures)-active)
-                await hub.set_provider("CONNECTED",f"{len(fixtures)} current matches · {active} streams active · {waiting} waiting for a provider-approved stream slot.")
+                if not fixtures:
+                    await hub.set_provider(
+                        "NO_LIVE_FIXTURES",
+                        "The approved fixture endpoint returned no current live Quantum matches."
+                    )
+                else:
+                    await hub.set_provider(
+                        "FIXTURES_OK",
+                        f"Fixture API returned {len(fixtures)} current matches; "
+                        f"{active} WebSocket streams active; {waiting} waiting for an approved stream slot. "
+                        "This is not marked LIVE until a score event arrives."
+                    )
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
