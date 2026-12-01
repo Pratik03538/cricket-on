@@ -34,9 +34,12 @@ FIXTURE_REFRESH_SECONDS = max(10, int(os.getenv("IC_FIXTURE_POLL_SECONDS", "25")
 MAX_STREAMS = max(1, min(100, int(os.getenv("IC_MAX_WEBSOCKET_CONNECTIONS", "20"))))
 MAX_FIXTURE_AGE_HOURS = max(1.0, min(24.0, float(os.getenv("IC_MAX_FIXTURE_AGE_HOURS", "4"))))
 MAX_PAGES = max(1, min(50, int(os.getenv("IC_MAX_PAGES", "50"))))
-MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib")))
+MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib"))).expanduser()
+if not MODEL_PATH.is_absolute():
+    MODEL_PATH = ROOT / MODEL_PATH
+MODEL_PATH = MODEL_PATH.resolve()
 DATA_PROVIDER = os.getenv("DATA_PROVIDER", "intelligentcricket").strip().lower()
-BUILD_VERSION = "2026-12-01-scorecard-stream2"
+BUILD_VERSION = "2026-12-01-live-scorecard-prediction-stream3"
 CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
 # The published free live-score quota is 100 requests/day. 15-minute polling
 # stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
@@ -949,7 +952,9 @@ async def health():
             "poll_interval_seconds":CRICAPI_REFRESH_SECONDS if DATA_PROVIDER == "cricapi" else FIXTURE_REFRESH_SECONDS,
             "cricapi_key_configured":bool(CRICAPI_API_KEY),
             "build_version":BUILD_VERSION,
-            "model_loaded":predictor.loaded,"model_path_exists":MODEL_PATH.exists(),
+            "model_loaded":predictor.loaded,"model_path_exists":predictor.path.is_file(),
+            "model_slots":predictor.available_slots(),
+            "model_error":(predictor.load_error.split(":",1)[0] if predictor.load_error else None),
             "matches":len((await hub.snapshot())["matches"])}
 
 @app.get("/api/matches")

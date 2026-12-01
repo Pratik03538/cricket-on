@@ -397,6 +397,7 @@ class LiveFeedTests(unittest.TestCase):
 
     def test_model_optional(self):
         self.assertIsInstance(predictor.loaded, bool)
+        self.assertTrue(predictor.path.is_absolute())
 
 
 class FixtureRequestTests(unittest.IsolatedAsyncioTestCase):

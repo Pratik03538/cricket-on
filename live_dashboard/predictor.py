@@ -8,21 +8,39 @@ ROOT=Path(__file__).resolve().parent
 
 class MultiFormatPredictor:
     def __init__(self):
-        self.path=Path(os.getenv("MODEL_PATH",str(ROOT/"models"/"multiformat_models.joblib")))
+        configured=Path(os.getenv("MODEL_PATH",str(ROOT/"models"/"multiformat_models.joblib"))).expanduser()
+        self.path=(configured if configured.is_absolute() else ROOT/configured).resolve()
         self.bundle=None
         self.load_error=None
         if self.path.is_file():
-            try:self.bundle=joblib.load(self.path)
+            try:
+                loaded=joblib.load(self.path)
+                if not isinstance(loaded,dict) or not isinstance(loaded.get("formats"),dict):
+                    raise ValueError("model bundle must contain a formats mapping")
+                self.bundle=loaded
             except Exception as exc:self.load_error=type(exc).__name__+": "+str(exc)
+        else:
+            self.load_error="Model file not found"
     @property
     def loaded(self):
-        return bool(self.bundle and isinstance(self.bundle.get("formats"),dict))
+        return isinstance(self.bundle,dict) and isinstance(self.bundle.get("formats"),dict)
+    def available_slots(self):
+        if not self.loaded:return []
+        return sorted(f"{fmt}:{innings}" for fmt,slots in self.bundle["formats"].items() if isinstance(slots,dict) for innings in slots)
     def predict(self,match):
-        if not self.loaded:return None
+        if not self.loaded:return {"available":False,"reason":"MODEL_NOT_LOADED"}
         try:
             fmt=str(match.get("format_overs") or match.get("overs") or "")
             innings=str(match.get("innings") or ("2" if match.get("target") else "1"))
-            entry=self.bundle["formats"][fmt][innings]; model=entry["model"]
+            formats=self.bundle["formats"]
+            fmt_key=fmt if fmt in formats else (int(fmt) if fmt.isdigit() and int(fmt) in formats else None)
+            if fmt_key is None or not isinstance(formats.get(fmt_key),dict):
+                return {"available":False,"reason":"MODEL_SLOT_NOT_FOUND"}
+            slots=formats[fmt_key]
+            innings_key=innings if innings in slots else (int(innings) if innings.isdigit() and int(innings) in slots else None)
+            if innings_key is None:
+                return {"available":False,"reason":"MODEL_SLOT_NOT_FOUND"}
+            entry=slots[innings_key]; model=entry["model"]
             features=entry.get("features",self.bundle.get("features",[]))
             maximum=int(fmt); runs=int(match.get("runs") or 0); wickets=int(match.get("wickets") or 0)
             text=str(match.get("overs_text") or match.get("over") or "0.0")
@@ -60,5 +78,5 @@ class MultiFormatPredictor:
                     "top_team":max(probs,key=probs.get),"confidence_pct":round(max(p,1-p)*100,1),
                     "model_name":entry.get("model_name","XGBoost"),
                     "note":"Estimate on historical virtual matches; not a guaranteed outcome."}
-        except KeyError:return None
+        except KeyError:return {"available":False,"reason":"MODEL_SLOT_NOT_FOUND"}
         except Exception as exc:return {"available":False,"reason":"PREDICTION_ERROR: "+type(exc).__name__}

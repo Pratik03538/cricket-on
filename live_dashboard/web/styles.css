@@ -14,3 +14,6 @@
 .live-score-table td{color:var(--text)}
 .live-extras{font-size:10px;color:var(--muted);margin-top:8px}
 @media(max-width:900px){.live-scorecard-grid{grid-template-columns:1fr}}
+
+/* Update only the changed score/over fields; cards and scorecard iframes remain mounted. */
+.score.score-updated,.over.score-updated{animation:score-update .7s ease-out}@keyframes score-update{0%{color:var(--lime);text-shadow:0 0 14px #9cf56b88}100%{color:inherit;text-shadow:none}}
