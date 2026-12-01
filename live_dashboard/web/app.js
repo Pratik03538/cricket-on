@@ -8,6 +8,7 @@ function teamScore(m,side){
  const mapped=m.team_scores&&m.team_scores[side];
  if(mapped&&mapped.runs!==undefined&&mapped.runs!==null)return String(mapped.runs)+"/"+String(mapped.wickets??0);
  if(current&&current===name&&m.score)return String(m.score);
+ if(m.team_scores&&Object.prototype.hasOwnProperty.call(m.team_scores,side))return "—";
  const legacy=m[side==="team1"?"score1":"score2"];
  if(legacy&&legacy.runs!==undefined)return String(legacy.runs)+"/"+String(legacy.wickets??0);
  return "—";
@@ -20,6 +21,7 @@ function teamOvers(m,side){
  const legacy=m[side==="team1"?"score1":"score2"];
  if(legacy&&legacy.overs)return "OVER "+String(legacy.overs);
  if(current&&current===name&&m.over)return "OVER "+String(m.over);
+ if(m.team_scores&&Object.prototype.hasOwnProperty.call(m.team_scores,side))return "";
  return "";
 }
 function card(m,i){
