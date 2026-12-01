@@ -285,6 +285,18 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual("0.2", second["over"])
         self.assertEqual("4/1", second["score"])
 
+    def test_ball_rows_without_result_label_still_update_the_score(self):
+        fixture = normalize_fixture({
+            "match_id": "ball-no-label",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        updated = normalize_event({"event": {"score": [
+            {"ball": "0.10001", "runs": 6, "timestamp": "2026-12-01T10:02:01Z"},
+        ]}}, fixture)
+        self.assertEqual(6, updated["runs"])
+        self.assertEqual("6/0", updated["score"])
+        self.assertEqual("0.1", updated["over"])
+
     def test_new_innings_ball_delta_starts_at_zero_and_clears_recent_balls(self):
         fixture = normalize_fixture({
             "match_id": "innings-switch",
