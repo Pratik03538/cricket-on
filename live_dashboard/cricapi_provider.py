@@ -140,10 +140,15 @@ async def fetch_current_matches(
     api_key: str = "",
     offset: int = 0,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Fetch current matches; keyless access is documented with a longer delay."""
-    params: dict[str, Any] = {"offset": max(0, int(offset))}
-    if api_key.strip():
-        params["apikey"] = api_key.strip()
+    """Fetch current matches using a registered CricketData API key."""
+    if not api_key.strip():
+        raise CricApiProviderError(
+            "A registered CricketData API key is required. Add CRICAPI_API_KEY to live_dashboard/.env."
+        )
+    params: dict[str, Any] = {
+        "apikey": api_key.strip(),
+        "offset": max(0, int(offset)),
+    }
 
     response = await client.get(
         CRICAPI_CURRENT_MATCHES_URL,
