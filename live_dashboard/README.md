@@ -13,7 +13,7 @@ The header now reports dashboard-channel health separately from provider status.
 
 ## Provider access: read before enabling
 
-The repository already contains a narrowly scoped Intelligent Cricket integration based on the endpoints previously supplied and tested in this project: POST /api/db/getFixtureList with match_in_progress=true returns current fixture metadata, and the associated per-match WebSocket route has returned event.scoreboard, event.scoreline and event.score for a tested live match. The WebSocket probe was limited to a small number of messages and does not prove full scorecard or complete historical ball-by-ball coverage. Fixture discovery success is shown as FIXTURES_OK; the dashboard only reports STREAMING after an actual score event arrives.
+An optional CricAPI adapter is available for ordinary real-world cricket. It requires a registered CricketData API key; see https://cricketdata.org/how-to-get-started-with-cricket-data/. It does not provide the Intelligent Cricket QUANTUM virtual fixtures. The repository also contains a narrowly scoped Intelligent Cricket integration based on the endpoints previously supplied and tested in this project: POST /api/db/getFixtureList with match_in_progress=true returns current fixture metadata, and the associated per-match WebSocket route has returned event.scoreboard, event.scoreline and event.score for a tested live match. The WebSocket probe was limited to a small number of messages and does not prove full scorecard or complete historical ball-by-ball coverage. Fixture discovery success is shown as FIXTURES_OK; the dashboard only reports STREAMING after an actual score event arrives.
 
 Decimal's official Scoring Data product page describes scoring data delivered by API and embeddable widgets, and directs prospective customers to request a demo or speak to a specialist: https://www.decimaldatagroup.com/scoring-data
 
@@ -54,7 +54,11 @@ Every new provider event updates the match state and selects the matching format
 
 The model was trained on derived virtual QUANTUM matches. Its chronological holdout metrics are retrospective experiments, not a prospective validation of future live fixtures or real IPL/WPL results.
 
-## Enable the real provider only after written approval
+## Alternative: ordinary real-world cricket through CricAPI
+
+Set `DATA_PROVIDER=cricapi` and `CRICAPI_API_KEY` in the local `.env`. CricketData documents a registered lifetime-free API key with a 100-hit/day test allowance. Current-match responses provide match names, match type, status and score summaries; this is not a per-ball QUANTUM feed. The app refuses to start this provider without the key. See https://cricketdata.org/how-to-get-started-with-cricket-data/ and https://cricketdata.org/live-cricket-score-api/.
+
+## Enable the real Intelligent Cricket provider only after written approval
 
 After written approval and the official production integration guide are received, update the local .env:
 
