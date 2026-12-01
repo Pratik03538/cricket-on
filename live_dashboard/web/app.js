@@ -11,12 +11,34 @@ function teamScore(m,side){
  if(legacy&&legacy.runs!==undefined)return String(legacy.runs)+"/"+String(legacy.wickets??0);
  return "—";
 }
+function normalizeOverDisplay(value){
+ if(value===null||value===undefined||value==="")return "";
+ const raw=String(value).trim();
+ if(/^\\d+$/.test(raw))return String(Number(raw))+".0";
+ const match=raw.match(/^(\\d+)\\.(\\d)$/);
+ return match?String(Number(match[1]))+"."+match[2]:raw;
+}
 function teamOvers(m,side){
+ const sideName=m[side==="team1"?"team_a":"team_b"];
+ const currentName=String(m.current_batting_team||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+ const targetName=String(sideName||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+ const isCurrent=m.current_batting_slot===side ||
+  (!m.current_batting_slot && currentName && targetName && currentName===targetName);
+ // The top scoreline's active innings counter wins over a stale cached side row.
+ if(isCurrent&&m.over!==undefined&&m.over!==null&&m.over!==""){
+  const currentOver=normalizeOverDisplay(m.over);
+  if(currentOver)return "OVER "+currentOver;
+ }
  const mapped=m.team_scores&&m.team_scores[side];
- if(mapped&&mapped.overs!==undefined&&mapped.overs!==null&&mapped.overs!=="")return "OVER "+String(mapped.overs);
- if(m.current_batting_slot===side&&m.over)return "OVER "+String(m.over);
+ if(mapped&&mapped.overs!==undefined&&mapped.overs!==null&&mapped.overs!==""){
+  const mappedOver=normalizeOverDisplay(mapped.overs);
+  if(mappedOver)return "OVER "+mappedOver;
+ }
  const legacy=m[side==="team1"?"score1":"score2"];
- if(legacy&&legacy.overs!==undefined&&legacy.overs!==null&&legacy.overs!=="")return "OVER "+String(legacy.overs);
+ if(legacy&&legacy.overs!==undefined&&legacy.overs!==null&&legacy.overs!==""){
+  const legacyOver=normalizeOverDisplay(legacy.overs);
+  if(legacyOver)return "OVER "+legacyOver;
+ }
  return "";
 }
 function scorecardTable(title,rows){
@@ -150,7 +172,7 @@ function updateProviderStatus(data){
 }
 function setData(data){
  const next=Array.isArray(data)?data:[];
- const signature=JSON.stringify(next.map(m=>({id:m.id,team_a:m.team_a,team_b:m.team_b,score:m.score,runs:m.runs,wickets:m.wickets,over:m.over,team_scores:m.team_scores,score1:m.score1,score2:m.score2,innings:m.innings,current_batting_team:m.current_batting_team,target:m.target,last_ball:m.last_ball,last_balls:m.last_balls,score_update_count:m.score_update_count,last_score_update_at:m.last_score_update_at,feed_connected:m.feed_connected,stream_connected:m.stream_connected,source:m.source,status:m.status,winner:m.winner,win_a:m.win_a,win_b:m.win_b,prediction:m.prediction,live_scorecard:m.live_scorecard})));
+ const signature=JSON.stringify(next.map(m=>({id:m.id,team_a:m.team_a,team_b:m.team_b,score:m.score,runs:m.runs,wickets:m.wickets,over:m.over,team_scores:m.team_scores,score1:m.score1,score2:m.score2,innings:m.innings,current_batting_team:m.current_batting_team,current_batting_slot:m.current_batting_slot,target:m.target,last_ball:m.last_ball,last_balls:m.last_balls,score_update_count:m.score_update_count,last_score_update_at:m.last_score_update_at,feed_connected:m.feed_connected,stream_connected:m.stream_connected,source:m.source,status:m.status,winner:m.winner,win_a:m.win_a,win_b:m.win_b,prediction:m.prediction,live_scorecard:m.live_scorecard})));
  all=next;
  if(signature!==lastRenderSignature){lastRenderSignature=signature;render();document.querySelector("#updated").textContent="Last dashboard update "+new Date().toLocaleTimeString()}
  else updateModelStatus();
