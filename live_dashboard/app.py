@@ -186,7 +186,10 @@ def _ball_chip(item):
     runs = _num(item.get("runs"), 0) or 0
     low = result.casefold()
     wicket_codes = {"ct", "bld", "lbw", "stm", "ro", "ro1", "hit wkt"}
-    wicket = "wicket" in low or low in wicket_codes or any(x in low for x in ("caught","bowled","stumped","run out"))
+    wicket_flag = item.get("is_wicket")
+    if wicket_flag is None:
+        wicket_flag = item.get("wicket")
+    wicket = bool(wicket_flag) or "wicket" in low or low in wicket_codes or any(x in low for x in ("caught","bowled","stumped","run out"))
     if wicket: label, kind = "W", "wicket"
     elif "wide" in low or low in {"wd","wide","w"} or low.endswith("w"): label, kind = "WD", "extra"
     elif "no ball" in low or "noball" in low or low in {"nb","noball"} or re.fullmatch(r"\d*n", low): label, kind = "NB", "extra"
@@ -286,6 +289,48 @@ def _scoregrid_over_text(scoregrid, innings):
         for key in ("current_over", "over_text", "overs_text", "last_ball", "next_ball")
         if key in scoregrid
     })
+
+
+def _scoregrid_delivery_events(scoregrid, innings):
+    """Extract per-ball rows from the provider's observed scoregrid innings array."""
+    if not isinstance(scoregrid, dict):
+        return []
+    overs = scoregrid.get("overs")
+    rows = overs.get(f"inns{innings}") if isinstance(overs, dict) else None
+    found = []
+    ball_keys = ("ball", "ball_id", "ball_number", "delivery", "delivery_id")
+    run_keys = ("runs", "total_runs", "run", "runs_scored", "run_scored", "batsman_runs")
+    result_keys = ("result", "outcome_code", "event_code", "outcome")
+
+    def walk(node):
+        if isinstance(node, dict):
+            ball = next((node.get(k) for k in ball_keys if node.get(k) not in (None, "")), None)
+            raw_runs = next((node.get(k) for k in run_keys if node.get(k) not in (None, "")), None)
+            result = next((node.get(k) for k in result_keys if node.get(k) not in (None, "")), None)
+            if ball is not None and (raw_runs is not None or result is not None):
+                runs = _num(raw_runs, _num(result, 0)) or 0
+                item = {
+                    "ball": str(ball),
+                    "runs": runs,
+                    "result": str(result or f"{runs} runs"),
+                }
+                stamp = node.get("timestamp") or node.get("time")
+                if stamp:
+                    item["timestamp"] = str(stamp)
+                if node.get("is_wicket") is not None:
+                    item["is_wicket"] = bool(node.get("is_wicket"))
+                elif node.get("wicket") is not None:
+                    item["wicket"] = bool(node.get("wicket"))
+                found.append(item)
+                return
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(rows)
+    return found
 
 
 def _scorecard_channel_event(payload, previous):
@@ -413,28 +458,57 @@ def normalize_event(message, previous):
         if caption:
             out["status"] = caption
 
-    event = message.get("event") if isinstance(message.get("event"), dict) else scorecard_event
+    raw_event = message.get("event") if isinstance(message.get("event"), dict) else None
+    event = raw_event or scorecard_event
+    if raw_event and isinstance(scorecard_event, dict):
+        # Keep the event's incremental ball list while filling missing totals
+        # from the authoritative scorecard channel.
+        merged_pairs = _scoreboard_pairs(scorecard_event.get("scoreboard"))
+        merged_pairs.update(_scoreboard_pairs(raw_event.get("scoreboard")))
+        event = {**scorecard_event, **raw_event}
+        if merged_pairs:
+            event["scoreboard"] = [{"name": key, "value": value} for key, value in merged_pairs.items()]
+        if not raw_event.get("scoreline"):
+            event["scoreline"] = scorecard_event.get("scoreline", "")
+        if not raw_event.get("event_description"):
+            event["event_description"] = scorecard_event.get("event_description", "")
+
+    grid_innings = _num(scoregrid_payload.get("inns_now"), _num(out.get("innings"), 1)) or 1 if isinstance(scoregrid_payload, dict) else (_num(out.get("innings"), 1) or 1)
+    grid_innings = max(1, min(2, grid_innings))
+    grid_team = str((scoregrid_payload or {}).get("bat_now") or out.get("current_batting_team") or "").strip()
+    grid_over = _scoregrid_over_text(scoregrid_payload, grid_innings) if isinstance(scoregrid_payload, dict) else None
+    grid_events = _scoregrid_delivery_events(scoregrid_payload, grid_innings) if isinstance(scoregrid_payload, dict) else []
+
     if event is None and isinstance(scoregrid_payload, dict):
-        grid_innings = _num(scoregrid_payload.get("inns_now"), _num(out.get("innings"), 1)) or 1
-        grid_team = str(scoregrid_payload.get("bat_now") or out.get("current_batting_team") or "").strip()
-        grid_over = _scoregrid_over_text(scoregrid_payload, grid_innings)
+        scoreboard = [
+            {"name": "Current Batting Team", "value": grid_team},
+            {"name": "Current Innings", "value": str(grid_innings)},
+        ]
         if grid_over:
-            event = {
-                "scoreboard": [
-                    {"name": "Current Batting Team", "value": grid_team},
-                    {"name": "Current Innings", "value": str(grid_innings)},
-                    {"name": "Current Innings Runs", "value": str(out.get("runs") or 0)},
-                    {"name": "Current Innings Wickets", "value": str(out.get("wickets") or 0)},
-                    {"name": "Current Innings Overs", "value": grid_over},
-                    {"name": "Max Overs", "value": str(out.get("format_overs") or "")},
-                ]
-            }
+            scoreboard.append({"name": "Current Innings Overs", "value": grid_over})
+        if grid_events:
+            event = {"scoreboard": scoreboard, "score": grid_events}
+        elif grid_over:
+            event = {"scoreboard": scoreboard}
+
     if event is None:
         event = message
     if not isinstance(event, dict):
         return previous
 
+    event = dict(event)
+    score_items = event.get("score") if isinstance(event.get("score"), list) else []
+    if grid_events:
+        score_items = list(score_items) + grid_events
+        event["score"] = score_items
+
     pairs = _scoreboard_pairs(event.get("scoreboard"))
+    if grid_over and pairs.get("current innings overs") in (None, ""):
+        pairs["current innings overs"] = grid_over
+    if isinstance(scoregrid_payload, dict):
+        pairs.setdefault("current innings", str(grid_innings))
+        if grid_team:
+            pairs.setdefault("current batting team", grid_team)
 
     home = str(pairs.get("home") or out.get("team1") or "").strip()
     away = str(pairs.get("away") or out.get("team2") or "").strip()
@@ -475,8 +549,59 @@ def normalize_event(message, previous):
         runs = int(scoreline_match.group(1))
     if wickets is None and scoreline_match:
         wickets = int(scoreline_match.group(2))
-    runs = runs if runs is not None else int(out.get("runs") or 0)
-    wickets = wickets if wickets is not None else int(out.get("wickets") or 0)
+    innings_runs_value = pairs.get(f"runs.{innings}")
+    innings_wickets_value = pairs.get(f"wkts.{innings}")
+    if runs is None:
+        runs = _num(innings_runs_value)
+    if wickets is None:
+        wickets = _num(innings_wickets_value)
+
+    # De-duplicate delivery IDs across the whole innings. Some provider packets
+    # repeat the most recent balls; only genuinely new/corrected balls affect totals.
+    incoming_chips = []
+    for item in score_items:
+        if isinstance(item, dict):
+            chip = _ball_chip(item)
+            if chip:
+                incoming_chips.append(chip)
+    seen_ball_events = dict(out.get("_seen_ball_events") or {})
+    new_chips = []
+    delta_runs = 0
+    delta_wickets = 0
+    for chip in incoming_chips:
+        ball_id = chip.get("ball")
+        stamp = chip.get("timestamp")
+        key = f"{innings}|ball|{ball_id}" if ball_id else f"{innings}|time|{stamp}|{chip.get('result')}"
+        current_value = {"runs": int(chip.get("runs") or 0), "wicket": int(chip.get("kind") == "wicket")}
+        previous_value = seen_ball_events.get(key)
+        if previous_value is None:
+            delta_runs += current_value["runs"]
+            delta_wickets += current_value["wicket"]
+            new_chips.append(chip)
+        else:
+            old_runs = int(previous_value.get("runs") or 0)
+            old_wicket = int(previous_value.get("wicket") or 0)
+            delta_runs += current_value["runs"] - old_runs
+            delta_wickets += current_value["wicket"] - old_wicket
+            if previous_value != current_value:
+                new_chips.append(chip)
+        seen_ball_events[key] = current_value
+    out["_seen_ball_events"] = seen_ball_events
+
+    has_authoritative_totals = (
+        runs_value not in (None, "") or scoreline_match is not None
+        or innings_runs_value not in (None, "")
+    )
+    if not has_authoritative_totals:
+        runs = int(out.get("runs") or 0) + delta_runs
+        wickets = int(out.get("wickets") or 0) + delta_wickets
+    else:
+        runs = runs if runs is not None else int(out.get("runs") or 0)
+        wickets = wickets if wickets is not None else int(out.get("wickets") or 0)
+    if runs is None:
+        runs = int(out.get("runs") or 0)
+    if wickets is None:
+        wickets = int(out.get("wickets") or 0)
 
     raw_over = pairs.get("current innings overs")
     raw_part = pairs.get("current innings part overs")
@@ -495,6 +620,12 @@ def normalize_event(message, previous):
                 break
 
     previous_over = str(out.get("over") or "0.0")
+    if over_text is None and new_chips:
+        for chip in reversed(new_chips):
+            ball_match = re.match(r"^\s*(\d+)\.(\d)", str(chip.get("ball") or ""))
+            if ball_match:
+                over_text = f"{int(ball_match.group(1))}.{int(ball_match.group(2))}"
+                break
     if over_text is None and raw_over not in (None, "") and raw_part not in (None, ""):
         whole = _num(raw_over, 0) or 0
         part = _num(raw_part, 0) or 0
@@ -600,25 +731,8 @@ def normalize_event(message, previous):
         out["status"] = description
 
     history = list(out.get("last_balls") or [])
-    seen = {
-        item.get("timestamp") or f"{item.get('ball')}|{item.get('result')}|{item.get('runs')}"
-        for item in history
-    }
-    score_events = event.get("score")
-    new_chips = []
-    if isinstance(score_events, list):
-        for item in score_events:
-            if not isinstance(item, dict):
-                continue
-            chip = _ball_chip(item)
-            if not chip:
-                continue
-            key = chip.get("timestamp") or f"{chip.get('ball')}|{chip.get('result')}|{chip.get('runs')}"
-            if key not in seen:
-                history.append(chip)
-                new_chips.append(chip)
-                seen.add(key)
-    history.sort(key=lambda item: item.get("timestamp") or "")
+    history.extend(new_chips)
+    history.sort(key=lambda item: item.get("timestamp") or item.get("ball") or "")
     out["last_balls"] = history[-8:]
     out["last_ball"] = out["last_balls"][-1]["label"] if out["last_balls"] else "—"
 
