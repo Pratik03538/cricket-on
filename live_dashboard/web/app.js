@@ -39,8 +39,8 @@ function scorecardHtml(sc){
  return '<section class="live-scorecard"><div class="scorecard-heading">LIVE SCORECARD · WEBSOCKET DATA</div><div class="live-scorecard-meta">'+esc(sc.event_status||"LATEST SCORECARD RECEIVED")+'</div><div class="live-scorecard-grid">'+blocks+'</div></section>';
 }
 function predictionText(m){
- const p=m.prediction&&typeof m.prediction==="object"?m.prediction:{};
- const a=pct(m.win_a??p.win_a),b=pct(m.win_b??p.win_b);
+ const p=m.prediction&&m.prediction.available===true?m.prediction:null;
+ const a=pct(p&&p.win_a),b=pct(p&&p.win_b);
  if(a!==null&&b!==null)return a.toFixed(1)+"% / "+b.toFixed(1)+"%";
  if(!modelLoaded)return modelError?"MODEL LOAD ERROR":"MODEL WEIGHTS NOT FOUND";
  if(p.reason==="FIRST_BATTING_TEAM_UNKNOWN")return "WAITING FOR INNINGS MAPPING";
@@ -49,13 +49,14 @@ function predictionText(m){
  return "PREDICTION WAITING FOR SCORE";
 }
 function card(m,i){
- const a=pct(m.win_a),b=pct(m.win_b),prob=a!==null&&b!==null;
+ const prediction=m.prediction&&m.prediction.available===true?m.prediction:null;
+ const a=pct(prediction&&prediction.win_a),b=pct(prediction&&prediction.win_b),prob=a!==null&&b!==null;
  const stamp=m.updated_at?new Date(m.updated_at*1000).toLocaleTimeString():"";
  const widgetUrl=esc(m.widget_url||("https://widget.decimalcricket.net/?id="+encodeURIComponent(m.id||"")));
  const pageUrl=esc(m.scoreboard_url||("https://www.intelligentcricket.com/games/scoreboard-demo?id="+encodeURIComponent(m.id||"")+"&page=1"));
  const lastEvent=Number(m.last_score_update_at||m.last_event_at||0);
  const feedText=m.feed_connected?"LIVE · "+Math.max(0,Math.floor(Date.now()/1000-lastEvent))+"s AGO":(m.stream_connected?"SOCKET CONNECTED · WAITING":"FIXTURE ONLY");
- return '<article class="card" data-match-id="'+esc(m.id)+'"><div class="cardHead"><span class="format" data-field="format">'+esc(m.format_label||(m.overs?m.overs+" OVER":"QUANTUM"))+'</span><span class="live feed-state" data-field="feed" data-event-at="'+lastEvent+'" data-has-event="'+(m.feed_connected?"1":"0")+'" data-stream="'+(m.stream_connected?"1":"0")+'">'+feedText+'</span></div><div class="teams"><div class="team-side"><div class="team" data-field="team-a">'+esc(m.team_a)+'</div><div class="score" data-field="score-a">'+esc(teamScore(m,"team1"))+'</div><div class="over" data-field="over-a">'+esc(teamOvers(m,"team1"))+'</div></div><div class="vs">VS</div><div class="team-side"><div class="team" data-field="team-b">'+esc(m.team_b)+'</div><div class="score" data-field="score-b">'+esc(teamScore(m,"team2"))+'</div><div class="over" data-field="over-b">'+esc(teamOvers(m,"team2"))+'</div></div></div><div class="meta"><span data-field="current">'+(m.current_batting_team?"BATTING "+esc(m.current_batting_team):esc(m.status||"MATCH IN PROGRESS"))+'</span><span data-field="target">'+(m.target?"TARGET "+esc(m.target):esc(m.last_ball||"LAST BALL —"))+'</span></div><div class="probLabel"><span>WIN PROBABILITY</span><b data-field="prediction">'+predictionText(m)+'</b></div><div class="bar"><div class="barA" data-field="bar-a" style="width:'+(prob?a:50)+'%"></div><div class="barB" data-field="bar-b" style="width:'+(prob?b:50)+'%"></div></div><div class="probFoot"><span data-field="prob-team-a">'+esc(m.team_a)+'</span><span data-field="prob-team-b">'+esc(m.team_b)+'</span></div><div class="last"><span class="ball" data-field="source">'+esc(m.source||"INTELLIGENT CRICKET")+'</span><span class="toast" data-field="stamp">'+stamp+(m.score_update_count?" · "+m.score_update_count+" SCORE UPDATES":"")+'</span></div>'+scorecardHtml(m.live_scorecard)+'<section class="scorecard"><div class="scorecard-heading">FULL LIVE SCORECARD · '+esc(m.team_a)+' VS '+esc(m.team_b)+'</div><div class="scoreboardFrame"><iframe title="Full scoreboard for '+esc(m.team_a)+' vs '+esc(m.team_b)+'" src="'+widgetUrl+'" loading="eager" scrolling="yes" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="scorecardLink" href="'+pageUrl+'" target="_blank" rel="noopener noreferrer">OPEN ORIGINAL SCORECARD ↗</a></section></article>';
+ return '<article class="card" data-match-id="'+esc(m.id)+'"><div class="cardHead"><span class="format" data-field="format">'+esc(m.format_label||(m.overs?m.overs+" OVER":"QUANTUM"))+'</span><span class="live feed-state" data-field="feed" data-event-at="'+lastEvent+'" data-has-event="'+(m.feed_connected?"1":"0")+'" data-stream="'+(m.stream_connected?"1":"0")+'">'+feedText+'</span></div><div class="teams"><div class="team-side"><div class="team" data-field="team-a">'+esc(m.team_a)+'</div><div class="score" data-field="score-a">'+esc(teamScore(m,"team1"))+'</div><div class="over" data-field="over-a">'+esc(teamOvers(m,"team1"))+'</div></div><div class="vs">VS</div><div class="team-side"><div class="team" data-field="team-b">'+esc(m.team_b)+'</div><div class="score" data-field="score-b">'+esc(teamScore(m,"team2"))+'</div><div class="over" data-field="over-b">'+esc(teamOvers(m,"team2"))+'</div></div></div><div class="meta"><span data-field="current">'+(m.current_batting_team?"BATTING "+esc(m.current_batting_team):esc(m.status||"MATCH IN PROGRESS"))+'</span><span data-field="target">'+(m.target?"TARGET "+esc(m.target):esc(m.last_ball||"LAST BALL —"))+'</span></div><div class="probLabel"><span>TRAINED MODEL · WIN PROBABILITY</span><b data-field="prediction">'+predictionText(m)+'</b></div><div class="bar"><div class="barA" data-field="bar-a" style="width:'+(prob?a:0)+'%"></div><div class="barB" data-field="bar-b" style="width:'+(prob?b:0)+'%"></div></div><div class="probFoot"><span data-field="prob-team-a">'+esc(m.team_a)+'</span><span data-field="prob-team-b">'+esc(m.team_b)+'</span></div><div class="last"><span class="ball" data-field="source">'+esc(m.source||"INTELLIGENT CRICKET")+'</span><span class="toast" data-field="stamp">'+stamp+(m.score_update_count?" · "+m.score_update_count+" SCORE UPDATES":"")+'</span></div>'+scorecardHtml(m.live_scorecard)+'<section class="scorecard"><div class="scorecard-heading">FULL LIVE SCORECARD · '+esc(m.team_a)+' VS '+esc(m.team_b)+'</div><div class="scoreboardFrame"><iframe title="Full scoreboard for '+esc(m.team_a)+' vs '+esc(m.team_b)+'" src="'+widgetUrl+'" loading="eager" scrolling="yes" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><a class="scorecardLink" href="'+pageUrl+'" target="_blank" rel="noopener noreferrer">OPEN ORIGINAL SCORECARD ↗</a></section></article>';
 }
 function setField(node,selector,value,animate=false){
  const el=node.querySelector(selector);if(!el)return;
@@ -82,10 +83,11 @@ function updateCard(node,m,i){
  setField(node,'[data-field="source"]',m.source||"INTELLIGENT CRICKET");
  const stamp=m.updated_at?new Date(m.updated_at*1000).toLocaleTimeString():"";
  setField(node,'[data-field="stamp"]',stamp+(m.score_update_count?" · "+m.score_update_count+" SCORE UPDATES":""));
- const a=pct(m.win_a??(m.prediction&&m.prediction.win_a)),b=pct(m.win_b??(m.prediction&&m.prediction.win_b));
+ const prediction=m.prediction&&m.prediction.available===true?m.prediction:null;
+ const a=pct(prediction&&prediction.win_a),b=pct(prediction&&prediction.win_b);
  const barA=node.querySelector('[data-field="bar-a"]'),barB=node.querySelector('[data-field="bar-b"]');
- if(barA)barA.style.width=(a!==null&&b!==null?a:50)+"%";
- if(barB)barB.style.width=(a!==null&&b!==null?b:50)+"%";
+ if(barA)barA.style.width=(a!==null&&b!==null?a:0)+"%";
+ if(barB)barB.style.width=(a!==null&&b!==null?b:0)+"%";
  const feed=node.querySelector('[data-field="feed"]'),lastEvent=Number(m.last_score_update_at||m.last_event_at||0);
  if(feed){feed.dataset.eventAt=String(lastEvent);feed.dataset.hasEvent=m.feed_connected?"1":"0";feed.dataset.stream=m.stream_connected?"1":"0"}
  const nextScorecard=scorecardHtml(m.live_scorecard),currentScorecard=node.querySelector(".live-scorecard");
@@ -113,7 +115,7 @@ function providerLabel(){
  return apiMode==="LIVE CONNECTOR READY"?"LIVE CONNECTOR STARTING":apiMode;
 }
 function updateModelStatus(){
- const active=all.filter(m=>pct(m.win_a??(m.prediction&&m.prediction.win_a))!==null&&pct(m.win_b??(m.prediction&&m.prediction.win_b))!==null).length;
+ const active=all.filter(m=>m.prediction&&m.prediction.available===true&&pct(m.prediction.win_a)!==null&&pct(m.prediction.win_b)!==null).length;
  const el=document.querySelector("#modelstatus");if(!el)return;
  if(active)el.textContent=active+" LIVE PREDICTIONS ACTIVE";
  else if(!modelLoaded)el.textContent=modelError?"MODEL LOAD ERROR":"MODEL WEIGHTS NOT FOUND";
