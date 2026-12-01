@@ -79,6 +79,35 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual("Gujarat (V)", row["current_batting_team"])
         self.assertEqual(["4"], [x["label"] for x in row["last_balls"]])
 
+    def test_over_notation_preserves_decimal_ball_count(self):
+        fixture = normalize_fixture({
+            "match_id": "over-test",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        decimal_event = {
+            "event": {
+                "scoreboard": [
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "10"},
+                    {"name": "Current Innings Wickets", "value": "0"},
+                    {"name": "Current Innings Overs", "value": "0.2"},
+                ]
+            }
+        }
+        self.assertEqual("0.2", normalize_event(decimal_event, fixture)["over"])
+
+        innings_fallback = {
+            "event": {
+                "scoreboard": [
+                    {"name": "Current Innings", "value": "2"},
+                    {"name": "runs.2", "value": "26"},
+                    {"name": "wkts.2", "value": "1"},
+                    {"name": "overs.2", "value": "3.4"},
+                ]
+            }
+        }
+        self.assertEqual("3.4", normalize_event(innings_fallback, fixture)["over"])
+
     def test_incremental_ball_and_wicket_events(self):
         fixture = normalize_fixture({"match_id": "x", "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2"})
         first = normalize_event({"event": {"score": [
