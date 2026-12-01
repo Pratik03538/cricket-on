@@ -225,9 +225,9 @@ def normalize_event(message, previous):
         out["first_batting_team"] = first
 
     scoreline = str(event.get("scoreline") or "").strip()
-    scoreline_match = re.search(r"are\\s+(\\d+)\\s+for\\s+(\\d+)", scoreline, re.I)
+    scoreline_match = re.search(r"are\s+(\d+)\s+for\s+(\d+)", scoreline, re.I)
     if not scoreline_match:
-        scoreline_match = re.search(r"(\\d+)\\s*/\\s*(\\d+)", scoreline)
+        scoreline_match = re.search(r"(\d+)\s*/\s*(\d+)", scoreline)
 
     runs_value = pairs.get("current innings runs")
     wickets_value = pairs.get("current innings wickets")
@@ -243,7 +243,7 @@ def normalize_event(message, previous):
     raw_over = pairs.get("current innings overs")
     raw_part = pairs.get("current innings part overs")
     innings_over = pairs.get(f"overs.{innings}")
-    over_match = re.search(r"from\\s+(\\d+(?:\\.\\d+)?)\\s+overs?", scoreline, re.I)
+    over_match = re.search(r"from\s+(\d+(?:\.\d+)?)\s+overs?", scoreline, re.I)
     over_text = over_match.group(1) if over_match else None
 
     # Prefer a complete decimal-over value (e.g. 0.2) before composing
@@ -251,7 +251,7 @@ def normalize_event(message, previous):
     if over_text is None:
         for candidate in (raw_over, innings_over):
             candidate_text = str(candidate).strip() if candidate not in (None, "") else ""
-            decimal_match = re.search(r"\\b(\\d+\\.\\d+)\\b", candidate_text)
+            decimal_match = re.search(r"\b(\d+\.\d+)\b", candidate_text)
             if decimal_match:
                 over_text = decimal_match.group(1)
                 break
@@ -343,7 +343,7 @@ def normalize_event(message, previous):
     description = str(event.get("event_description") or "").strip()
     winner = str(pairs.get("winner") or "").strip()
     if not winner:
-        winner_match = re.search(r"Match Complete\\s*[-:]\\s*(.+?)\\s+won\\s+", description, re.I)
+        winner_match = re.search(r"Match Complete\s*[-:]\s*(.+?)\s+won\s+", description, re.I)
         if winner_match:
             winner = winner_match.group(1).strip()
     if winner:
