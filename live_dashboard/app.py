@@ -178,18 +178,23 @@ def _scoreboard_pairs(items):
     return pairs
 
 def _ball_chip(item):
-    result = str(item.get("result") or item.get("outcome_code") or "").strip()
-    ball = str(item.get("ball") or "").strip()
-    stamp = str(item.get("timestamp") or "").strip()
-    # Ignore blank provider padding slots; they are not deliveries.
-    if not result or result in {"---", "-", "NA", "N/A"} or not (ball or stamp):
-        return None
-    runs = _num(item.get("runs"), 0) or 0
-    low = result.casefold()
-    wicket_codes = {"ct", "bld", "lbw", "stm", "ro", "ro1", "hit wkt"}
+    result = str(item.get("result") or item.get("outcome_code") or item.get("event_code") or "").strip()
+    ball = str(item.get("ball") or item.get("ball_id") or item.get("delivery_id") or "").strip()
+    stamp = str(item.get("timestamp") or item.get("time") or "").strip()
+    runs = _num(item.get("runs"), _num(item.get("total_runs"), 0)) or 0
     wicket_flag = item.get("is_wicket")
     if wicket_flag is None:
         wicket_flag = item.get("wicket")
+    # Some scoregrid rows carry only ball + runs (or a wicket flag), without a label.
+    if not result and wicket_flag:
+        result = "wicket"
+    elif not result and any(key in item for key in ("runs", "total_runs")):
+        result = f"{runs} runs"
+    # Ignore blank provider padding slots; they are not deliveries.
+    if not result or result in {"---", "-", "NA", "N/A"} or not (ball or stamp):
+        return None
+    low = result.casefold()
+    wicket_codes = {"ct", "bld", "lbw", "stm", "ro", "ro1", "hit wkt"}
     wicket = bool(wicket_flag) or "wicket" in low or low in wicket_codes or any(x in low for x in ("caught","bowled","stumped","run out"))
     if wicket: label, kind = "W", "wicket"
     elif "wide" in low or low in {"wd","wide","w"} or low.endswith("w"): label, kind = "WD", "extra"
