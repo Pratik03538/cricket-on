@@ -141,7 +141,7 @@ def normalize_fixture(raw):
             "innings":"1", "runs":0, "wickets":0, "score":"0/0", "over":"0.0",
             "overs_text":"0.0", "score1":None, "score2":None, "target":None,
             "required_run_rate":None, "current_batting_team":None, "first_batting_team":None,
-            "last_balls":[], "winner":None, "prediction":None, "source":"LIVE FEED",
+            "last_balls":[], "winner":None, "prediction":None, "source":"FIXTURE LIST",
             "feed_connected":False}
 
 def is_current_live_fixture(fixture, now=None):
