@@ -256,6 +256,117 @@ class LiveFeedTests(unittest.TestCase):
         ]}}, first)
         self.assertEqual(["1", "W", "WD"], [x["label"] for x in second["last_balls"]])
 
+    def test_scorecard_channel_updates_current_innings_and_both_team_scores(self):
+        fixture = normalize_fixture({
+            "match_id": "scorecard-feed",
+            "match_name": "QUANTUM: SA Legends (V) v Ind Legends (V), Fast 5 World Legends Match 43",
+        })
+        first_innings = normalize_event({
+            "event": {
+                "scoreline": "SA Legends (V) are 52 for 3, from 5.0 overs",
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "SA Legends (V)"},
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "52"},
+                    {"name": "Current Innings Wickets", "value": "3"},
+                    {"name": "Current Innings Overs", "value": "5.0"},
+                    {"name": "runs.1", "value": "52"},
+                    {"name": "wkts.1", "value": "3"},
+                    {"name": "overs.1", "value": "5.0"},
+                    {"name": "batting.1", "value": "SA Legends (V)"},
+                ],
+            }
+        }, fixture)
+
+        payload = {
+            "bat_now": "Ind Legends (V)",
+            "bowl_now": "SA Legends (V)",
+            "inns_now": 2,
+            "event_status": "Match in Progress - Match Stable",
+            "inns1": {"runs": 52, "wkts": 3, "batting": [{"name": "A Batter", "runs": 24}]},
+            "inns2": {"runs": 1, "wkts": 0, "batting": [{"name": "B Batter", "runs": 1}]},
+        }
+        updated = normalize_event({"msg_type": "scorecard", "scorecard": payload}, first_innings)
+
+        self.assertEqual("2", updated["innings"])
+        self.assertEqual(1, updated["runs"])
+        self.assertEqual(0, updated["wickets"])
+        self.assertEqual("Ind Legends (V)", updated["current_batting_team"])
+        self.assertEqual("team2", updated["current_batting_slot"])
+        self.assertEqual({"runs": 52, "wickets": 3, "overs": "5.0"}, updated["team_scores"]["team1"])
+        self.assertEqual({"runs": 1, "wickets": 0, "overs": "0.0"}, updated["team_scores"]["team2"])
+        self.assertEqual(53, updated["target"])
+        self.assertEqual("SA Legends (V)", updated["live_scorecard"]["innings_teams"]["1"])
+        self.assertEqual("Ind Legends (V)", updated["live_scorecard"]["innings_teams"]["2"])
+
+    def test_scorecard_channel_counts_changed_runs_as_score_update(self):
+        fixture = normalize_fixture({
+            "match_id": "scorecard-refresh",
+            "match_name": "QUANTUM: Pakistan (V) v New Zealand (V), Fast 5 International Match 95",
+        })
+        first = normalize_event({
+            "event": {
+                "scoreline": "Pakistan (V) are 45 for 4, from 4.4 overs",
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "Pakistan (V)"},
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "45"},
+                    {"name": "Current Innings Wickets", "value": "4"},
+                    {"name": "Current Innings Overs", "value": "4.4"},
+                    {"name": "runs.1", "value": "45"},
+                    {"name": "wkts.1", "value": "4"},
+                    {"name": "overs.1", "value": "4.4"},
+                    {"name": "batting.1", "value": "Pakistan (V)"},
+                ],
+            }
+        }, fixture)
+        updated = normalize_event({
+            "msg_type": "scorecard",
+            "scorecard": {
+                "bat_now": "Pakistan (V)",
+                "bowl_now": "New Zealand (V)",
+                "inns_now": 1,
+                "event_status": "Match in Progress - Match Stable",
+                "inns1": {"runs": 51, "wkts": 4, "batting": [], "bowling": [], "extras": {}},
+            },
+        }, first)
+
+        self.assertEqual(51, updated["runs"])
+        self.assertEqual("51/4", updated["score"])
+        self.assertEqual(51, updated["score1"]["runs"])
+        self.assertEqual(2, updated["score_update_count"])
+        self.assertIn("live_scorecard", updated)
+
+    def test_scoregrid_channel_updates_over_from_ball_identifier(self):
+        fixture = normalize_fixture({
+            "match_id": "scoregrid-over",
+            "match_name": "QUANTUM: Pakistan (V) v New Zealand (V), Fast 5 International Match 95",
+        })
+        first = normalize_event({
+            "event": {
+                "scoreline": "Pakistan (V) are 45 for 4, from 4.3 overs",
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "Pakistan (V)"},
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "45"},
+                    {"name": "Current Innings Wickets", "value": "4"},
+                    {"name": "Current Innings Overs", "value": "4.3"},
+                    {"name": "batting.1", "value": "Pakistan (V)"},
+                ],
+            }
+        }, fixture)
+        updated = normalize_event({
+            "msg_type": "scoregrid",
+            "scoregrid": {
+                "bat_now": "Pakistan (V)",
+                "inns_now": 1,
+                "overs": {"inns1": [{"ball": "4.40044"}]},
+            },
+        }, first)
+
+        self.assertEqual("4.4", updated["over"])
+        self.assertEqual(45, updated["runs"])
+
     def test_recent_fixture_window(self):
         now = datetime(2026, 11, 30, 14, 40, tzinfo=timezone.utc)
         recent = {"status": "Match in Progress - Ball in Progress", "started_at": "2026-11-30T13:55:00Z"}
