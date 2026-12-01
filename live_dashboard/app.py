@@ -82,15 +82,16 @@ predictor = MultiFormatPredictor()
 def preview_matches():
     now = time.time()
     samples = [
-        ("preview-1", "Chennai (V)", "Gujarat (V)", 1, 12, 1, "0.4", 58.2, 41.8),
-        ("preview-2", "SL Legends (V)", "Eng Legends (V)", 5, 31, 2, "3.2", 44.5, 55.5),
-        ("preview-3", "Bengaluru (V)", "Mumbai (V)", 20, 109, 4, "13.5", 61.4, 38.6),
+        ("preview-1", "Chennai (V)", "Gujarat (V)", 1, 12, 1, "0.4"),
+        ("preview-2", "SL Legends (V)", "Eng Legends (V)", 5, 31, 2, "3.2"),
+        ("preview-3", "Bengaluru (V)", "Mumbai (V)", 20, 109, 4, "13.5"),
     ]
     return [dict(id=mid, team1=a, team2=b, team_a=a, team_b=b, overs=o, format_overs=o,
                  score=f"{r}/{w}", runs=r, wickets=w, over=ov, overs_text=ov, innings="1",
                  target=None, last_ball="—", last_balls=[], status="PREVIEW",
-                 win_a=pa, win_b=pb, source="PREVIEW / NOT LIVE", updated_at=now)
-            for mid,a,b,o,r,w,ov,pa,pb in samples]
+                 prediction=None, win_a=None, win_b=None,
+                 source="PREVIEW / NOT LIVE", updated_at=now)
+            for mid,a,b,o,r,w,ov in samples]
 
 def _num(value, default=None):
     if value is None: return default
