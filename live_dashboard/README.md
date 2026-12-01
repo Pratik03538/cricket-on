@@ -1,6 +1,6 @@
 # Quantum Cricket Live Center
 
-A PyCharm-ready one-screen dashboard for Intelligent Cricket / QUANTUM matches, once the provider-approved feed is enabled. It brings 1-over, 5-over and 20-over fixtures onto one board, with filters/search, live score/overs, target/RRR, recent-ball chips and local XGBoost win probabilities.
+A PyCharm-ready one-screen dashboard for Intelligent Cricket / QUANTUM matches. It brings 1-over, 5-over and 20-over fixtures onto one board, with filters/search, live score/overs, target/RRR, recent-ball chips and local XGBoost winner probabilities when matching model weights are available.
 
 ## Understand the two connections
 
@@ -13,11 +13,11 @@ The header now reports dashboard-channel health separately from provider status.
 
 ## Provider access: read before enabling
 
-The app contains a provider adapter shaped around the single-page/single-message diagnostic captured in this repository. The observed fixture response used POST and returned data.matches; the observed WebSocket message used event.scoreboard, event.scoreline and event.score. Those limited probes do not establish a production API contract or grant access to automate it.
+The repository already contains a narrowly scoped Intelligent Cricket integration based on the endpoints previously supplied and tested in this project: POST /api/db/getFixtureList with match_in_progress=true returns current fixture metadata, and the associated per-match WebSocket route has returned event.scoreboard, event.scoreline and event.score for a tested live match. The WebSocket probe was limited to a small number of messages and does not prove full scorecard or complete historical ball-by-ball coverage. Fixture discovery success is shown as FIXTURES_OK; the dashboard only reports STREAMING after an actual score event arrives.
 
 Decimal's official Scoring Data product page describes scoring data delivered by API and embeddable widgets, and directs prospective customers to request a demo or speak to a specialist: https://www.decimaldatagroup.com/scoring-data
 
-This repository's API access note records that prior written permission and a production agreement are required before automated polling/extraction. A demo login or a reachable diagnostic URL is not production access. Do not enable the connector until the provider confirms the production endpoints, authentication, polling interval, pagination and WebSocket connection limit in writing.
+This repository's API access note records that prior written permission and a production agreement are required before automated polling/extraction. A demo login or a reachable diagnostic URL is not production access. The website terms prohibit automated access/extraction without prior written consent: https://www.decimaldatagroup.com/terms-of-use. Do not use Selenium/Playwright to scrape the site's rendered DOM as a workaround. Do not enable the Intelligent Cricket connector until the provider confirms the production endpoints, authentication, polling interval, pagination and WebSocket connection limit in writing. The default DATA_PROVIDER is intelligentcricket and the authorization gate remains enabled.
 
 ## PyCharm / Windows
 
@@ -42,7 +42,7 @@ Run:
 python run.py
 ~~~
 
-Open http://127.0.0.1:8765. The default configuration is DISCONNECTED and makes no provider requests. Set DEMO_MODE=1 only to inspect synthetic preview cards; they are not real matches.
+Open http://127.0.0.1:8765. The default configuration is DEMO_MODE=0 and DATA_PROVIDER=intelligentcricket. Without the written-approval settings, it stays DISCONNECTED and makes no provider requests. Set DEMO_MODE=1 only to inspect synthetic preview cards; they are not real matches.
 
 ## Local XGBoost models
 
