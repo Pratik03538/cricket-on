@@ -39,7 +39,7 @@ if not MODEL_PATH.is_absolute():
     MODEL_PATH = ROOT / MODEL_PATH
 MODEL_PATH = MODEL_PATH.resolve()
 DATA_PROVIDER = os.getenv("DATA_PROVIDER", "intelligentcricket").strip().lower()
-BUILD_VERSION = "2026-12-01-ball-by-ball-stream5"
+BUILD_VERSION = "2026-12-01-ball-by-ball-stream6"
 CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
 # The published free live-score quota is 100 requests/day. 15-minute polling
 # stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
@@ -280,6 +280,19 @@ def _over_ball_count(value):
     if not match:
         return None
     return int(match.group(1)) * 6 + int(match.group(2))
+
+
+def _display_over(value):
+    """Render whole completed overs in cricket notation (5 -> 5.0)."""
+    if value in (None, ""):
+        return ""
+    text = str(value).strip()
+    if re.fullmatch(r"\d+", text):
+        return f"{int(text)}.0"
+    match = re.fullmatch(r"(\d+)\.(\d)", text)
+    if match:
+        return f"{int(match.group(1))}.{int(match.group(2))}"
+    return text
 
 
 def _scoregrid_over_text(scoregrid, innings):
@@ -728,10 +741,11 @@ def normalize_event(message, previous):
     r1, r2 = _num(pairs.get("runs.1")), _num(pairs.get("runs.2"))
     w1, w2 = _num(pairs.get("wkts.1")), _num(pairs.get("wkts.2"))
     o1, o2 = pairs.get("overs.1"), pairs.get("overs.2")
+    display_o1, display_o2 = _display_over(o1), _display_over(o2)
     if r1 is not None:
-        out["score1"] = {"runs": r1, "wickets": w1 or 0, "overs": str(o1 or "")}
+        out["score1"] = {"runs": r1, "wickets": w1 or 0, "overs": display_o1}
     if r2 is not None:
-        out["score2"] = {"runs": r2, "wickets": w2 or 0, "overs": str(o2 or "")}
+        out["score2"] = {"runs": r2, "wickets": w2 or 0, "overs": display_o2}
 
     # Scoreboard innings are numbered by batting order. Resolve team aliases
     # (e.g. AUS/Australia, WI/West Indies, RCB/Royal Challengers) to fixture sides.
