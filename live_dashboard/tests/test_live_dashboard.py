@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from app import (
     IC_OWNER_MODE, detect_format, fetch_live_fixtures, is_current_live_fixture,
     normalize_event, normalize_fixture, predictor, provider_configuration_blockers,
+    _team_slot,
 )
 
 class LiveFeedTests(unittest.TestCase):
@@ -68,6 +69,47 @@ class LiveFeedTests(unittest.TestCase):
         )
         self.assertEqual("0.2", row["over"])
         self.assertEqual(1, row["event_count"])
+
+    def test_team_aliases_resolve_live_scores_to_fixture_sides(self):
+        fixture = normalize_fixture({
+            "match_id": "alias-map",
+            "match_name": "QUANTUM: RCB Legends (V) v CSK Legends (V), Turbo Classic Match 4",
+        })
+        self.assertEqual("team1", _team_slot("Royal Challengers Bengaluru Legends (V)", fixture))
+        self.assertEqual("team2", _team_slot("Chennai Super Kings Legends (V)", fixture))
+
+        event = {
+            "event": {
+                "scoreline": "Chennai Super Kings Legends (V) are 7 for 0, from 0.2 overs",
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "Chennai Super Kings Legends (V)"},
+                    {"name": "Current Innings", "value": "1"},
+                    {"name": "Current Innings Runs", "value": "7"},
+                    {"name": "Current Innings Wickets", "value": "0"},
+                    {"name": "Current Innings Overs", "value": "0"},
+                    {"name": "Current Innings Part Overs", "value": "2"},
+                    {"name": "runs.1", "value": "7"},
+                    {"name": "wkts.1", "value": "0"},
+                    {"name": "overs.1", "value": "0.2"},
+                    {"name": "batting.1", "value": "Chennai Super Kings Legends (V)"},
+                ],
+            }
+        }
+        row = normalize_event(event, fixture)
+        self.assertEqual("team2", row["current_batting_slot"])
+        self.assertIsNone(row["team_scores"]["team1"])
+        self.assertEqual(
+            {"runs": 7, "wickets": 0, "overs": "0.2"},
+            row["team_scores"]["team2"],
+        )
+
+    def test_team_aliases_cover_aus_and_west_indies(self):
+        aus_fixture = normalize_fixture({
+            "match_id": "aus-alias",
+            "match_name": "QUANTUM: Aus Legends (V) v WI Legends (V), Fast 5 Match 3",
+        })
+        self.assertEqual("team1", _team_slot("Australia Legends (V)", aus_fixture))
+        self.assertEqual("team2", _team_slot("West Indies Legends (V)", aus_fixture))
 
     def test_observed_nested_websocket_shape(self):
         fixture = normalize_fixture({
