@@ -36,7 +36,7 @@ MAX_FIXTURE_AGE_HOURS = max(1.0, min(24.0, float(os.getenv("IC_MAX_FIXTURE_AGE_H
 MAX_PAGES = max(1, min(50, int(os.getenv("IC_MAX_PAGES", "50"))))
 MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib")))
 DATA_PROVIDER = os.getenv("DATA_PROVIDER", "intelligentcricket").strip().lower()
-BUILD_VERSION = "2026-12-01-scorecard-stream1"
+BUILD_VERSION = "2026-12-01-scorecard-stream2"
 CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
 # The published free live-score quota is 100 requests/day. 15-minute polling
 # stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
