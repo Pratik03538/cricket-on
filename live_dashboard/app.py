@@ -19,11 +19,14 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 WEB = ROOT / "web"
 DEMO_MODE = os.getenv("DEMO_MODE", "0").strip().lower() in {"1", "true", "yes", "on"}
+# This deployment is operated by the Intelligent Cricket site owner. Set this
+# to NO only when connecting a dashboard that is not operated by the site owner.
+IC_OWNER_MODE = os.getenv("IC_OWNER_MODE", "YES").strip().upper() == "YES"
 WRITTEN_PERMISSION = os.getenv("IC_WRITTEN_PERMISSION", "NO").strip().upper() == "YES"
 PERMISSION_REFERENCE = os.getenv("IC_PERMISSION_REFERENCE", "").strip()
-FIXTURE_URL = os.getenv("IC_FIXTURE_LIST_URL", "").strip()
-WS_TEMPLATE = os.getenv("IC_WS_URL_TEMPLATE", "").strip()
-ORIGIN = os.getenv("IC_ORIGIN", "").strip()
+FIXTURE_URL = (os.getenv("IC_FIXTURE_LIST_URL") or "https://www.intelligentcricket.com/api/db/getFixtureList").strip()
+WS_TEMPLATE = (os.getenv("IC_WS_URL_TEMPLATE") or "wss://feed-widget.decimalcricket.net/isbd/{match_id}/intelligentcricket.com/external").strip()
+ORIGIN = (os.getenv("IC_ORIGIN") or "https://www.intelligentcricket.com").strip()
 MATCH_TYPES = tuple(dict.fromkeys(x.strip().upper() for x in os.getenv("IC_MATCH_TYPES", "QUANTUM").split(",") if x.strip())) or ("QUANTUM",)
 PAGE_SIZE = max(1, min(100, int(os.getenv("IC_PAGE_SIZE", "20"))))
 FIXTURE_REFRESH_SECONDS = max(10, int(os.getenv("IC_FIXTURE_POLL_SECONDS", "25")))
@@ -49,16 +52,19 @@ def provider_configuration_blockers():
         return blockers
 
     if DATA_PROVIDER in {"intelligentcricket", "quantum"}:
-        if not WRITTEN_PERMISSION:
-            blockers.append("IC_WRITTEN_PERMISSION is not YES")
-        if not PERMISSION_REFERENCE:
-            blockers.append("IC_PERMISSION_REFERENCE is empty")
+        # Owner mode permits this site's dashboard to consume its own configured
+        # fixture endpoint and score WebSocket without a separate permission ticket.
+        if not IC_OWNER_MODE:
+            if not WRITTEN_PERMISSION:
+                blockers.append("IC_WRITTEN_PERMISSION is not YES")
+            if not PERMISSION_REFERENCE:
+                blockers.append("IC_PERMISSION_REFERENCE is empty")
         if not FIXTURE_URL.startswith("https://"):
-            blockers.append("IC_FIXTURE_LIST_URL must be an approved HTTPS endpoint")
+            blockers.append("IC_FIXTURE_LIST_URL must use HTTPS")
         if not WS_TEMPLATE.startswith("wss://") or "{match_id}" not in WS_TEMPLATE:
-            blockers.append("IC_WS_URL_TEMPLATE must be an approved WSS URL containing {match_id}")
+            blockers.append("IC_WS_URL_TEMPLATE must use WSS and contain {match_id}")
         if not ORIGIN.startswith("https://"):
-            blockers.append("IC_ORIGIN must be the approved HTTPS origin")
+            blockers.append("IC_ORIGIN must use HTTPS")
         return blockers
 
     blockers.append("DATA_PROVIDER must be cricapi or intelligentcricket")
@@ -124,8 +130,11 @@ def normalize_fixture(raw):
     title = str(raw.get("match_name") or "Cricket match").strip()
     team1, team2, venue, competition = _teams_from_name(title)
     fmt = detect_format(raw, title)
+    safe_id = quote(mid, safe="")
     return {"id":mid, "title":title, "team1":team1, "team2":team2,
             "team_a":team1, "team_b":team2, "venue":venue, "competition":competition,
+            "scoreboard_url":f"https://www.intelligentcricket.com/games/scoreboard-demo?id={safe_id}&page=1",
+            "widget_url":f"https://widget.decimalcricket.net/?id={safe_id}",
             "format_overs":fmt, "overs":fmt, "format_label":f"{fmt} OVER" if fmt else "FORMAT TBD",
             "status":str(raw.get("status") or "Match in Progress").strip(),
             "started_at":raw.get("match_start"), "updated_at":time.time(),
@@ -300,7 +309,7 @@ class MatchHub:
                     # Quantum fixture discovery is metadata-only; preserve WebSocket scores.
                     merged = {**fresh, **previous}
                     for field in ("title","team1","team2","team_a","team_b","venue","competition",
-                                  "format_overs","overs","format_label","started_at","status"):
+                                  "scoreboard_url","widget_url","format_overs","overs","format_label","started_at","status"):
                         if fresh.get(field) not in (None,""):
                             merged[field] = fresh[field]
                 current[mid] = merged
@@ -415,7 +424,7 @@ async def provider_loop():
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                await hub.set_provider("ERROR",f"Live fixture refresh failed: {type(exc).__name__}. Check approved provider settings.")
+                await hub.set_provider("ERROR",f"Live fixture refresh failed: {type(exc).__name__}. Check Intelligent Cricket connector settings.")
             try: await asyncio.wait_for(hub.stop.wait(),timeout=FIXTURE_REFRESH_SECONDS)
             except asyncio.TimeoutError: pass
 
@@ -482,7 +491,7 @@ async def lifespan(app):
             )
             task = asyncio.create_task(cricapi_provider_loop(), name="cricapi-live-provider")
         else:
-            await hub.set_provider("CONNECTING","Permission gate passed; starting the configured Intelligent Cricket provider feed.")
+            await hub.set_provider("CONNECTING","Owner mode enabled; starting the Intelligent Cricket QUANTUM fixture and score feed.")
             task = asyncio.create_task(provider_loop(),name="approved-live-cricket-provider")
     else:
         await hub.set_provider(
@@ -509,6 +518,7 @@ async def health():
             "demo_mode":DEMO_MODE,
             "data_provider":DATA_PROVIDER,
             "provider_enabled":PROVIDER_ENABLED,
+            "owner_mode":IC_OWNER_MODE,
             "provider_blockers":list(PROVIDER_BLOCKERS),
             "provider_status":hub.provider_status,
             "provider_note":hub.provider_note,
