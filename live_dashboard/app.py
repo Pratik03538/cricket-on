@@ -198,22 +198,10 @@ _TEAM_NOISE = {"the", "v", "virtual", "legends", "women", "woman", "men", "mens"
 _TEAM_TOKEN_ALIASES = {
     "aus": "australia",
     "eng": "england",
-    "wi": "westindies",
-    "windies": "westindies",
     "sa": "southafrica",
     "nz": "newzealand",
     "sl": "srilanka",
     "mi": "mumbai",
-    "csk": "chennai",
-    "rcb": "bangalore",
-    "kkr": "kolkata",
-    "srh": "hyderabad",
-    "rr": "rajasthan",
-    "dc": "delhi",
-    "pbks": "punjab",
-    "kxip": "punjab",
-    "gt": "gujarat",
-    "lsg": "lucknow",
 }
 
 def _team_tokens(value):
