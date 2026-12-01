@@ -2,6 +2,8 @@ import asyncio
 import unittest
 from datetime import datetime, timezone
 
+from predictor import MultiFormatPredictor
+
 from app import (
     IC_OWNER_MODE, detect_format, fetch_live_fixtures, is_current_live_fixture,
     normalize_event, normalize_fixture, predictor, provider_configuration_blockers,
@@ -398,6 +400,43 @@ class LiveFeedTests(unittest.TestCase):
     def test_model_optional(self):
         self.assertIsInstance(predictor.loaded, bool)
         self.assertTrue(predictor.path.is_absolute())
+
+    def test_prediction_handles_ball_rows_without_wicket_flags(self):
+        class FakeModel:
+            def predict_proba(self, frame):
+                return [[0.4, 0.6]]
+
+        local = MultiFormatPredictor.__new__(MultiFormatPredictor)
+        local.bundle = {
+            "formats": {
+                "1": {
+                    "1": {
+                        "model": FakeModel(),
+                        "features": ["innings_number", "format_overs", "last6_wickets"],
+                        "model_name": "test-model",
+                    }
+                }
+            }
+        }
+        result = local.predict({
+            "format_overs": 1,
+            "team_a": "A",
+            "team_b": "B",
+            "innings": "1",
+            "runs": 3,
+            "wickets": 1,
+            "overs_text": "0.2",
+            "first_batting_team": "A",
+            "current_batting_team": "A",
+            "last_balls": [
+                {"runs": 1},
+                {"runs": 0, "is_wicket": None},
+            ],
+        })
+        self.assertTrue(result and result.get("available"), result)
+        self.assertEqual(60.0, result["win_a"])
+        self.assertEqual(40.0, result["win_b"])
+
 
 
 class FixtureRequestTests(unittest.IsolatedAsyncioTestCase):
