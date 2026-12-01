@@ -36,7 +36,7 @@ MAX_FIXTURE_AGE_HOURS = max(1.0, min(24.0, float(os.getenv("IC_MAX_FIXTURE_AGE_H
 MAX_PAGES = max(1, min(50, int(os.getenv("IC_MAX_PAGES", "50"))))
 MODEL_PATH = Path(os.getenv("MODEL_PATH", str(ROOT / "models" / "multiformat_models.joblib")))
 DATA_PROVIDER = os.getenv("DATA_PROVIDER", "intelligentcricket").strip().lower()
-BUILD_VERSION = "2026-12-01-team-alias-map1"
+BUILD_VERSION = "2026-12-01-scorecard-stream1"
 CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
 # The published free live-score quota is 100 requests/day. 15-minute polling
 # stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
@@ -239,13 +239,199 @@ def _team_slot(name, match):
         return "team2"
     return None
 
+
+def _scoregrid_over_text(scoregrid, innings):
+    """Extract a legal-over display from the scoregrid's current innings rows."""
+    if not isinstance(scoregrid, dict):
+        return None
+    overs = scoregrid.get("overs")
+    rows = overs.get(f"inns{innings}") if isinstance(overs, dict) else None
+
+    def inspect(node):
+        if isinstance(node, dict):
+            # Feed ball identifiers look like 4.40044; the first digit after
+            # the dot is the delivery number shown in cricket over notation.
+            for key in ("ball", "ball_id", "ball_number", "delivery", "last_ball", "next_ball"):
+                value = node.get(key)
+                if value not in (None, ""):
+                    match = re.match(r"^\s*(\d+)\.(\d)", str(value))
+                    if match:
+                        return f"{int(match.group(1))}.{int(match.group(2))}"
+            for key in ("over_text", "overs_text", "current_over", "over_display", "over", "over_number", "over_no", "over_num"):
+                value = node.get(key)
+                if value not in (None, ""):
+                    text = str(value).strip()
+                    match = re.fullmatch(r"(\d+)\.(\d)", text)
+                    if match:
+                        return f"{int(match.group(1))}.{int(match.group(2))}"
+            for value in reversed(list(node.values())):
+                found = inspect(value)
+                if found:
+                    return found
+        elif isinstance(node, list):
+            for value in reversed(node):
+                found = inspect(value)
+                if found:
+                    return found
+        return None
+
+    found = inspect(rows)
+    if found:
+        return found
+    return inspect({
+        key: scoregrid.get(key)
+        for key in ("current_over", "over_text", "overs_text", "last_ball", "next_ball")
+        if key in scoregrid
+    })
+
+
+def _scorecard_channel_event(payload, previous):
+    """Convert the observed top-level scorecard channel into scoreboard pairs."""
+    if not isinstance(payload, dict):
+        return None, None
+
+    innings = _num(payload.get("inns_now"), _num(previous.get("innings"), 1)) or 1
+    innings = max(1, min(2, innings))
+    current_row = payload.get(f"inns{innings}")
+    if not isinstance(current_row, dict):
+        return None, None
+
+    runs = _num(current_row.get("runs"))
+    wickets = _num(current_row.get("wkts"))
+    if runs is None or wickets is None:
+        return None, None
+
+    current_team = str(payload.get("bat_now") or previous.get("current_batting_team") or "").strip()
+    team_a = str(previous.get("team_a") or previous.get("team1") or "").strip()
+    team_b = str(previous.get("team_b") or previous.get("team2") or "").strip()
+
+    first = str(previous.get("first_batting_team") or "").strip()
+    if not first and current_team:
+        if innings == 1:
+            first = current_team
+        else:
+            current_slot = _team_slot(current_team, previous)
+            if current_slot == "team1":
+                first = team_b
+            elif current_slot == "team2":
+                first = team_a
+
+    second = ""
+    if first:
+        first_slot = _team_slot(first, previous)
+        if first_slot == "team1":
+            second = team_b
+        elif first_slot == "team2":
+            second = team_a
+
+    previous_innings = _num(previous.get("innings"), 1) or 1
+    over_map = previous.get("_scoregrid_over_by_innings")
+    over_text = None
+    if isinstance(over_map, dict):
+        over_text = over_map.get(str(innings))
+    if not over_text:
+        over_text = _scoregrid_over_text(previous.get("_last_scoregrid"), innings)
+    if not over_text:
+        over_text = str(previous.get("over") or "0.0") if previous_innings == innings else "0.0"
+    # Some scorecard revisions carry an explicit current-over field.
+    for key in ("over_text", "overs_text", "current_over", "overs", "over"):
+        candidate = current_row.get(key)
+        if candidate not in (None, ""):
+            match = re.search(r"\b(\d+\.\d+)\b", str(candidate))
+            if match:
+                over_text = match.group(1)
+                break
+
+    pairs = [
+        {"name": "home", "value": team_a},
+        {"name": "away", "value": team_b},
+        {"name": "Current Batting Team", "value": current_team},
+        {"name": "Current Innings", "value": str(innings)},
+        {"name": "Current Innings Runs", "value": str(runs)},
+        {"name": "Current Innings Wickets", "value": str(wickets)},
+        {"name": "Current Innings Overs", "value": over_text},
+        {"name": "Max Overs", "value": str(previous.get("format_overs") or "")},
+    ]
+
+    for idx in (1, 2):
+        inning_row = payload.get(f"inns{idx}")
+        if not isinstance(inning_row, dict):
+            continue
+        inning_runs = _num(inning_row.get("runs"))
+        inning_wickets = _num(inning_row.get("wkts"))
+        prior_row = previous.get(f"score{idx}") or {}
+        inning_over = over_text if idx == innings else str(prior_row.get("overs") or "")
+        if inning_runs is not None:
+            pairs.append({"name": f"runs.{idx}", "value": str(inning_runs)})
+        if inning_wickets is not None:
+            pairs.append({"name": f"wkts.{idx}", "value": str(inning_wickets)})
+        if inning_over:
+            pairs.append({"name": f"overs.{idx}", "value": inning_over})
+        batting_team = first if idx == 1 else second
+        if batting_team:
+            pairs.append({"name": f"batting.{idx}", "value": batting_team})
+
+    description = str(payload.get("event_status") or "").strip()
+    event = {
+        "scoreline": f"{current_team} are {runs} for {wickets}, from {over_text} overs" if current_team else "",
+        "scoreboard": pairs,
+        "event_description": description,
+    }
+    innings_teams = {"1": first, "2": second}
+    return event, innings_teams
+
+
 def normalize_event(message, previous):
-    event = message.get("event") if isinstance(message.get("event"), dict) else message
+    if not isinstance(message, dict):
+        return previous
+
+    out = dict(previous)
+    scoregrid_payload = message.get("scoregrid")
+    if isinstance(scoregrid_payload, dict):
+        grid_innings = _num(scoregrid_payload.get("inns_now"), _num(out.get("innings"), 1)) or 1
+        grid_innings = max(1, min(2, grid_innings))
+        out["_last_scoregrid"] = scoregrid_payload
+        grid_over = _scoregrid_over_text(scoregrid_payload, grid_innings)
+        if grid_over:
+            over_map = dict(out.get("_scoregrid_over_by_innings") or {})
+            over_map[str(grid_innings)] = grid_over
+            out["_scoregrid_over_by_innings"] = over_map
+
+    scorecard_payload = message.get("scorecard")
+    scorecard_event = None
+    if isinstance(scorecard_payload, dict):
+        scorecard_event, innings_teams = _scorecard_channel_event(scorecard_payload, out)
+        if innings_teams is not None:
+            out["live_scorecard"] = {**scorecard_payload, "innings_teams": innings_teams}
+
+    match_update = message.get("match_update")
+    if isinstance(match_update, dict):
+        caption = str(match_update.get("caption") or match_update.get("event_status") or "").strip()
+        if caption:
+            out["status"] = caption
+
+    event = message.get("event") if isinstance(message.get("event"), dict) else scorecard_event
+    if event is None and isinstance(scoregrid_payload, dict):
+        grid_innings = _num(scoregrid_payload.get("inns_now"), _num(out.get("innings"), 1)) or 1
+        grid_team = str(scoregrid_payload.get("bat_now") or out.get("current_batting_team") or "").strip()
+        grid_over = _scoregrid_over_text(scoregrid_payload, grid_innings)
+        if grid_over:
+            event = {
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": grid_team},
+                    {"name": "Current Innings", "value": str(grid_innings)},
+                    {"name": "Current Innings Runs", "value": str(out.get("runs") or 0)},
+                    {"name": "Current Innings Wickets", "value": str(out.get("wickets") or 0)},
+                    {"name": "Current Innings Overs", "value": grid_over},
+                    {"name": "Max Overs", "value": str(out.get("format_overs") or "")},
+                ]
+            }
+    if event is None:
+        event = message
     if not isinstance(event, dict):
         return previous
 
     pairs = _scoreboard_pairs(event.get("scoreboard"))
-    out = dict(previous)
 
     home = str(pairs.get("home") or out.get("team1") or "").strip()
     away = str(pairs.get("away") or out.get("team2") or "").strip()
