@@ -285,6 +285,34 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual("0.2", second["over"])
         self.assertEqual("4/1", second["score"])
 
+    def test_new_innings_ball_delta_starts_at_zero_and_clears_recent_balls(self):
+        fixture = normalize_fixture({
+            "match_id": "innings-switch",
+            "match_name": "QUANTUM: A (V) v B (V), Fast 5 Match 2",
+        })
+        first = normalize_event({"event": {
+            "scoreline": "A (V) are 52 for 3, from 5.0 overs",
+            "scoreboard": [
+                {"name": "Current Innings", "value": "1"},
+                {"name": "Current Batting Team", "value": "A (V)"},
+                {"name": "Current Innings Runs", "value": "52"},
+                {"name": "Current Innings Wickets", "value": "3"},
+            ],
+            "score": [{"ball": "4.60001", "result": "4 runs", "runs": 4, "timestamp": "2026-12-01T10:00:01Z"}],
+        }}, fixture)
+        second = normalize_event({"event": {
+            "scoreboard": [
+                {"name": "Current Innings", "value": "2"},
+                {"name": "Current Batting Team", "value": "B (V)"},
+            ],
+            "score": [{"ball": "0.10002", "result": "1 run", "runs": 1, "timestamp": "2026-12-01T10:01:01Z"}],
+        }}, first)
+        self.assertEqual("2", second["innings"])
+        self.assertEqual(1, second["runs"])
+        self.assertEqual(0, second["wickets"])
+        self.assertEqual("1/0", second["score"])
+        self.assertEqual(["1"], [item["label"] for item in second["last_balls"]])
+
     def test_scoregrid_delivery_rows_update_top_level_score_without_event_channel(self):
         fixture = normalize_fixture({
             "match_id": "scoregrid-delivery",
