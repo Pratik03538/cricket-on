@@ -55,7 +55,7 @@ py -3.12 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ~~~
 
 Open live_dashboard as the PyCharm project and select .venv\\Scripts\\python.exe as its interpreter.
