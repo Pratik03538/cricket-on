@@ -3,11 +3,15 @@ import unittest
 from datetime import datetime, timezone
 
 from app import (
-    detect_format, fetch_live_fixtures, is_current_live_fixture,
-    normalize_event, normalize_fixture, predictor,
+    IC_OWNER_MODE, detect_format, fetch_live_fixtures, is_current_live_fixture,
+    normalize_event, normalize_fixture, predictor, provider_configuration_blockers,
 )
 
 class LiveFeedTests(unittest.TestCase):
+    def test_owner_mode_allows_the_site_owned_quantum_feed(self):
+        self.assertTrue(IC_OWNER_MODE)
+        self.assertEqual([], provider_configuration_blockers())
+
     def test_format_detection(self):
         self.assertEqual(1, detect_format({}, "Turbo Classic 2026 Match 11"))
         self.assertEqual(5, detect_format({}, "Fast 5 World Legends Match 8"))
@@ -25,6 +29,14 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual("Gujarat (V)", row["team2"])
         self.assertEqual(1, row["format_overs"])
         self.assertEqual("MA Chidambaram Stadium", row["venue"])
+        self.assertEqual(
+            "https://widget.decimalcricket.net/?id=306749QUANTUM2026",
+            row["widget_url"],
+        )
+        self.assertEqual(
+            "https://www.intelligentcricket.com/games/scoreboard-demo?id=306749QUANTUM2026&page=1",
+            row["scoreboard_url"],
+        )
 
     def test_observed_nested_websocket_shape(self):
         fixture = normalize_fixture({
