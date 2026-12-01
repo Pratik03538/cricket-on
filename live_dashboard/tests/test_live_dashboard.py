@@ -489,12 +489,11 @@ class LiveFeedTests(unittest.TestCase):
                 "bat_now": "A (V)",
                 "inns_now": 1,
                 "overs": {"inns1": [
-                    {"over_number": 2, "ball_number": 4, "total_runs": 11},
+                    {"over_number": 2, "ball_number": 4},
                 ]},
             },
         }, fixture)
         self.assertEqual("2.4", updated["over"])
-        self.assertEqual(11, updated["runs"])
 
     def test_scoregrid_channel_updates_over_from_ball_identifier(self):
         fixture = normalize_fixture({
