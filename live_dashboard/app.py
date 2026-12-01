@@ -396,18 +396,16 @@ def normalize_event(message, previous):
         )
     )
     score_data_present = bool(scoreline_match or score_fields_present or new_chips)
+    score1_state = out.get("score1") or {}
+    score2_state = out.get("score2") or {}
     score_signature = (
         innings,
         runs,
         wickets,
         over_text,
         current_team,
-        r1,
-        w1,
-        str(o1 or ""),
-        r2,
-        w2,
-        str(o2 or ""),
+        (score1_state.get("runs"), score1_state.get("wickets"), score1_state.get("overs")),
+        (score2_state.get("runs"), score2_state.get("wickets"), score2_state.get("overs")),
         tuple((chip.get("timestamp"), chip.get("ball"), chip.get("result"), chip.get("runs")) for chip in history[-8:]),
     )
     if score_data_present:
