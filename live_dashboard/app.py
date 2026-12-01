@@ -39,7 +39,7 @@ if not MODEL_PATH.is_absolute():
     MODEL_PATH = ROOT / MODEL_PATH
 MODEL_PATH = MODEL_PATH.resolve()
 DATA_PROVIDER = os.getenv("DATA_PROVIDER", "intelligentcricket").strip().lower()
-BUILD_VERSION = "2026-12-01-ball-by-ball-stream4"
+BUILD_VERSION = "2026-12-01-ball-by-ball-stream5"
 CRICAPI_API_KEY = os.getenv("CRICAPI_API_KEY", "").strip()
 # The published free live-score quota is 100 requests/day. 15-minute polling
 # stays below that ceiling (96 scheduled calls/day) with a small restart buffer.
