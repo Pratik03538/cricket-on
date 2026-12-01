@@ -525,6 +525,61 @@ class LiveFeedTests(unittest.TestCase):
         self.assertEqual("4.4", updated["over"])
         self.assertEqual(45, updated["runs"])
 
+    def test_completed_innings_integer_overs_render_with_zero_ball_suffix(self):
+        fixture = normalize_fixture({
+            "match_id": "completed-over-format",
+            "match_name": "QUANTUM: Delhi Women (V) v Bengaluru Women (V), WPL Virtual Match 4",
+        })
+        updated = normalize_event({
+            "event": {
+                "scoreline": "Bengaluru Women (V) are 29 for 1, from 1.1 overs",
+                "scoreboard": [
+                    {"name": "Current Batting Team", "value": "Bengaluru Women (V)"},
+                    {"name": "Current Innings", "value": "2"},
+                    {"name": "Current Innings Runs", "value": "29"},
+                    {"name": "Current Innings Wickets", "value": "1"},
+                    {"name": "Current Innings Overs", "value": "1.1"},
+                    {"name": "runs.1", "value": "182"},
+                    {"name": "wkts.1", "value": "4"},
+                    {"name": "overs.1", "value": "20"},
+                    {"name": "batting.1", "value": "Delhi Women (V)"},
+                    {"name": "runs.2", "value": "29"},
+                    {"name": "wkts.2", "value": "1"},
+                    {"name": "overs.2", "value": "1.1"},
+                    {"name": "batting.2", "value": "Bengaluru Women (V)"},
+                ],
+            }
+        }, fixture)
+        self.assertEqual("20.0", updated["score1"]["overs"])
+        self.assertEqual("1.1", updated["score2"]["overs"])
+        self.assertEqual("20.0", updated["team_scores"]["team1"]["overs"])
+        self.assertEqual("1.1", updated["team_scores"]["team2"]["overs"])
+
+    def test_completed_short_format_innings_integer_overs_render_as_decimal(self):
+        fixture = normalize_fixture({
+            "match_id": "completed-five-over",
+            "match_name": "QUANTUM: Aus Legends (V) v NZ Legends (V), Fast 5 Match 2",
+        })
+        updated = normalize_event({
+            "event": {"scoreboard": [
+                {"name": "Current Batting Team", "value": "NZ Legends (V)"},
+                {"name": "Current Innings", "value": "2"},
+                {"name": "Current Innings Runs", "value": "39"},
+                {"name": "Current Innings Wickets", "value": "2"},
+                {"name": "Current Innings Overs", "value": "4.2"},
+                {"name": "runs.1", "value": "48"},
+                {"name": "wkts.1", "value": "3"},
+                {"name": "overs.1", "value": "5"},
+                {"name": "batting.1", "value": "Aus Legends (V)"},
+                {"name": "runs.2", "value": "39"},
+                {"name": "wkts.2", "value": "2"},
+                {"name": "overs.2", "value": "4.2"},
+                {"name": "batting.2", "value": "NZ Legends (V)"},
+            ]}
+        }, fixture)
+        self.assertEqual("5.0", updated["team_scores"]["team1"]["overs"])
+        self.assertEqual("4.2", updated["team_scores"]["team2"]["overs"])
+
     def test_recent_fixture_window(self):
         now = datetime(2026, 11, 30, 14, 40, tzinfo=timezone.utc)
         recent = {"status": "Match in Progress - Ball in Progress", "started_at": "2026-11-30T13:55:00Z"}
