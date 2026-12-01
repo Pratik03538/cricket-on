@@ -11,14 +11,38 @@ The dashboard has two different connections:
 
 The header now reports dashboard-channel health separately from provider status. The provider status panel shows the server's current provider note. A successful fixture-list request is not treated as proof that a score WebSocket is streaming; live-feed wording is shown only after a match event reaches the app.
 
-## Provider access: read before enabling
+## Intelligent Cricket owner-mode live feed
 
-An optional CricAPI adapter is available for ordinary real-world cricket. It requires a registered CricketData API key; see https://cricketdata.org/how-to-get-started-with-cricket-data/. It does not provide the Intelligent Cricket QUANTUM virtual fixtures. The repository also contains a narrowly scoped Intelligent Cricket integration based on the endpoints previously supplied and tested in this project: POST /api/db/getFixtureList with match_in_progress=true returns current fixture metadata, and the associated per-match WebSocket route has returned event.scoreboard, event.scoreline and event.score for a tested live match. The WebSocket probe was limited to a small number of messages and does not prove full scorecard or complete historical ball-by-ball coverage. Fixture discovery success is shown as FIXTURES_OK; the dashboard only reports STREAMING after an actual score event arrives.
+This deployment is intended to display the owner's own Intelligent Cricket
+QUANTUM matches inside Cricket One. It uses the fixture-list connector
+(`POST /api/db/getFixtureList`, `match_in_progress=true`) and one score
+WebSocket per selected live match. The integration normalizes Turbo Classic
+(1 over), Fast 5 (5 overs), and IPL/WPL-style Quantum fixtures (20 overs).
 
-Decimal's official Scoring Data product page describes scoring data delivered by API and embeddable widgets, and directs prospective customers to request a demo or speak to a specialist: https://www.decimaldatagroup.com/scoring-data
+The live page has two layers:
 
-This repository's API access note records that prior written permission and a production agreement are required before automated polling/extraction. A demo login or a reachable diagnostic URL is not production access. The website terms prohibit automated access/extraction without prior written consent: https://www.decimaldatagroup.com/terms-of-use. Do not use Selenium/Playwright to scrape the site's rendered DOM as a workaround. Do not enable the Intelligent Cricket connector until the provider confirms the production endpoints, authentication, polling interval, pagination and WebSocket connection limit in writing. The default DATA_PROVIDER is intelligentcricket and the authorization gate remains enabled.
+- The dashboard summary card receives fixture metadata and score events through
+  the app's FastAPI/WebSocket channel.
+- Expanding **FULL LIVE SCORECARD** loads the same Decimal Cricket widget iframe
+  used by the Intelligent Cricket match page, so the detailed scorecard remains
+  the source of truth for batter rows and ball-by-ball display.
 
+Set `IC_OWNER_MODE=YES` for this owner-operated deployment. Owner mode bypasses
+the third-party written-permission reference gate; it does not bypass URL
+validation, and the connector still requires HTTPS/WSS endpoints. The defaults
+are the previously tested Intelligent Cricket fixture and score-feed URL
+shapes. If your production URLs differ, override them in the local `.env`.
+
+For a deployment that is not operated by the Intelligent Cricket site owner,
+set `IC_OWNER_MODE=NO`; then `IC_WRITTEN_PERMISSION=YES` and a non-empty
+`IC_PERMISSION_REFERENCE` are required. Do not commit credentials or private
+configuration.
+
+The dashboard deliberately distinguishes `FIXTURES_OK`, `STREAM_CONNECTED`
+and `STREAMING`: a fixture list or WebSocket handshake is not presented as a
+live score event until an actual event arrives. The connector polls fixture
+metadata at `IC_FIXTURE_POLL_SECONDS` and caps concurrent match streams with
+`IC_MAX_WEBSOCKET_CONNECTIONS`.
 ## PyCharm / Windows
 
 ~~~powershell
