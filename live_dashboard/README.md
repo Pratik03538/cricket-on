@@ -66,7 +66,7 @@ Run:
 python run.py
 ~~~
 
-Open http://127.0.0.1:8765. The default configuration is DEMO_MODE=0 and DATA_PROVIDER=intelligentcricket. Without the written-approval settings, it stays DISCONNECTED and makes no provider requests. Set DEMO_MODE=1 only to inspect synthetic preview cards; they are not real matches.
+Open http://127.0.0.1:8765. The default configuration is DEMO_MODE=0, DATA_PROVIDER=intelligentcricket and IC_OWNER_MODE=YES, so the owner-mode Quantum connector starts automatically. Set DEMO_MODE=1 only to inspect synthetic preview cards; they are not real matches.
 
 ## Local XGBoost models
 
